@@ -1,0 +1,787 @@
+#!/usr/bin/env python3
+"""
+刷前门禁与写卡脚本的自动测试：每个"坏包"都必须被拦下，"好包"必须放行，写卡必须先过门禁。
+
+  python3 -m unittest tests/test_safety_gate.py -v
+"""
+
+from __future__ import annotations
+
+import json
+import struct
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+LAB = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(LAB / "scripts"))
+
+import m9_build_l2  # noqa: E402
+import m9_card_prep as cp  # noqa: E402
+import m9_gate as g  # noqa: E402
+import m9_trans_tool as tt  # noqa: E402
+
+POLICY = g.load_policy()
+ST = g.Stock(POLICY)
+OUT = LAB / "output"
+TMP = Path(tempfile.mkdtemp(prefix="m9gate_"))
+
+
+def variant(name: str, edit) -> Path:
+    dec = bytearray(ST.dec)
+    edit(dec)
+    p = TMP / f"{name}.upd"
+    p.write_bytes(g.seal_upd(bytes(dec), ST.key))
+    return p
+
+
+def leaf_off(path: str) -> int:
+    return ST.nodes[path]["off"]
+
+
+def set_trans(dec: bytearray, overrides: dict) -> None:
+    parsed = tt.parse_trans(ST.leaf("GUI/TRANS"))
+    new = tt.build_trans(parsed, lang_overrides=overrides, target_size=ST.nodes["GUI/TRANS"]["size"])
+    o = leaf_off("GUI/TRANS")
+    dec[o : o + len(new)] = new
+
+
+def gate(p: Path, legacy: bool = False) -> dict:
+    return g.run_gate(p, POLICY, legacy=legacy)
+
+
+def failed(res: dict) -> set[str]:
+    return {x["id"] for x in res["gates"] if x["status"] == "FAIL"}
+
+
+class GateAccepts(unittest.TestCase):
+    def test_stock_is_rollback(self):
+        r = gate(Path(POLICY["rollback_package"]), legacy=True)
+        self.assertEqual(r["verdict"], "PASS", r)
+        self.assertEqual(r["level"], "none")
+
+    def test_pure_l2_multilang(self):
+        ov = json.loads((OUT / "m9_multilang_ux_overrides.json").read_text(encoding="utf-8"))["lang_overrides"]
+        p = TMP / "l2_multilang.upd"
+        m9_build_l2.build_l2(ov, p, run_gate=False)
+        r = gate(p, legacy=True)
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+        self.assertEqual(r["level"], "L2")
+        self.assertEqual(r["changed"], ["GUI/TRANS"])
+
+    def test_v4_hardware_ok(self):
+        r = gate(OUT / "m9_v1216_l1l2l3_menu_awb_v4.upd")
+        self.assertEqual(r["verdict"], "PASS")
+        self.assertEqual(r["level"], "L3")
+
+    def test_v5_safe_but_incomplete(self):
+        r = gate(OUT / "m9_v1216_v5_awb_bal_menu_zh.upd")
+        self.assertEqual(r["verdict"], "PASS", r["gates"])
+        self.assertEqual(r["level"], "L3")
+        self.assertEqual(r["hardware_status"], "incomplete")
+
+    def test_v4_status_ok_and_new_build_unknown(self):
+        self.assertEqual(gate(OUT / "m9_v1216_l1l2l3_menu_awb_v4.upd")["hardware_status"], "ok")
+        self.assertEqual(gate(OUT / "m9_v1216_l2_zhs_v2.upd")["hardware_status"], "unknown")
+
+    def test_menu_permutation_ok(self):
+        def ed(d):
+            o = leaf_off("BF547") + 0x0E29B4
+            a, b = bytes(d[o : o + 32]), bytes(d[o + 32 : o + 64])
+            d[o : o + 32], d[o + 32 : o + 64] = b, a
+        r = gate(variant("menu_swap", ed))
+        self.assertEqual(r["verdict"], "PASS", r["gates"])
+        self.assertEqual(r["level"], "L3")
+
+    def test_policy_film_look_slots(self):
+        # stock looks kept: saturation medium-low / standard, contrast medium-low (Pro Max) / standard, mono
+        self.assertEqual(POLICY["luts_protected"]["matrices"], [2, 3, 4, 5, 12, 13, 14, 15])
+        self.assertEqual(POLICY["luts_protected"]["curves"], [1, 2, 6, 7, 11, 12, 16, 17])
+        self.assertEqual(POLICY["luts_protected"]["luma_vectors"], [0, 1, 2, 3, 4, 5])
+
+    def test_l1_unlocked_slot_accepts_valid_look(self):
+        def ed(d):
+            o = leaf_off("LUTS/PROCESS/LUTS")
+            v = list(struct.unpack_from("<9h", d, o + 0xB44 + 19 * 18))
+            v[0] += 100
+            v[1] -= 100
+            struct.pack_into("<9h", d, o + 0xB44 + 19 * 18, *v)
+            c = o + 0xCF8 + 19 * 2048
+            cur = bytes(d[c : c + 2048])
+            d[c : c + 2048] = bytes(cur[min(2047, i + 3)] for i in range(2048))
+        r = g.run_gate(variant("l1_unlocked", ed), legacy=False)
+        self.assertEqual(r["verdict"], "PASS", r["gates"])
+        self.assertEqual(r["level"], "L1")
+
+
+class GateRejects(unittest.TestCase):
+    def assertRejected(self, p: Path, gid: str):
+        r = gate(p)
+        self.assertEqual(r["verdict"], "FAIL")
+        self.assertIn(gid, failed(r), r["gates"])
+
+    def test_safety_veto_blocks(self):
+        pol = json.loads(json.dumps(POLICY))
+        pol["rejected_builds"] = [{"sha256": POLICY["stock"]["sha256"], "name": "test", "reason": "模拟：刷后无法开机"}]
+        r = g.run_gate(Path(POLICY["rollback_package"]), pol, legacy=False)
+        self.assertEqual(r["verdict"], "FAIL")
+        self.assertIn("G6", failed(r))
+
+    def test_bad_crc(self):
+        p = TMP / "badcrc.upd"
+        raw = bytearray(Path(POLICY["rollback_package"]).read_bytes())
+        raw[-1] ^= 0xFF
+        p.write_bytes(raw)
+        self.assertRejected(p, "G1")
+
+    def test_bf547_guard_zone(self):
+        self.assertRejected(variant("guard", lambda d: d.__setitem__(leaf_off("BF547") + 0x07E468, d[leaf_off("BF547") + 0x07E468] ^ 1)), "G5")
+
+    def test_bf547_outside_zones(self):
+        self.assertRejected(variant("outside", lambda d: d.__setitem__(leaf_off("BF547") + 0x050000, d[leaf_off("BF547") + 0x050000] ^ 1)), "G5")
+
+    def test_menu_content_rewrite(self):
+        self.assertRejected(variant("menu_rewrite", lambda d: d.__setitem__(leaf_off("BF547") + 0x0E29B4 + 4, d[leaf_off("BF547") + 0x0E29B4 + 4] ^ 1)), "G5")
+
+    def test_l4_bf561(self):
+        self.assertRejected(variant("l4", lambda d: d.__setitem__(leaf_off("BF561/bf0") + 0x100, d[leaf_off("BF561/bf0") + 0x100] ^ 1)), "G4")
+
+    def test_unchecked_gui_image(self):
+        self.assertRejected(variant("usblogo", lambda d: d.__setitem__(leaf_off("GUI/USBLOGO") + 200, d[leaf_off("GUI/USBLOGO") + 200] ^ 1)), "G5")
+
+    def test_l1_protected_stock_slot(self):
+        def ed(d):
+            o = leaf_off("LUTS/PROCESS/LUTS") + 0xB44 + 4 * 18
+            v = list(struct.unpack_from("<9h", d, o))
+            v[0] += 10
+            v[1] -= 10
+            struct.pack_into("<9h", d, o, *v)
+        self.assertRejected(variant("l1_protected", ed), "G5")
+
+    def test_l1_pair_discontinuity(self):
+        # row sum kept, but the two halves of pair 9 no longer agree at G = R
+        def ed(d):
+            o = leaf_off("LUTS/PROCESS/LUTS") + 0xB44 + 19 * 18
+            v = list(struct.unpack_from("<9h", d, o))
+            v[0] += 100
+            v[2] -= 100
+            struct.pack_into("<9h", d, o, *v)
+        self.assertRejected(variant("l1_break", ed), "G5")
+
+        def ed2(d):
+            o = leaf_off("LUTS/PROCESS/LUTS") + 0xB44 + 19 * 18
+            v = list(struct.unpack_from("<9h", d, o))
+            v[0], v[1] = 26000, v[0] + v[1] - 26000  # same row sum and same col0+col1, coefficient > 3.0
+            struct.pack_into("<9h", d, o, *v)
+        self.assertRejected(variant("l1_extreme", ed2), "G5")
+
+    def test_l1_curve_exposure(self):
+        # monotone, but mid-grey lands far too dark
+        def ed(d):
+            c = leaf_off("LUTS/PROCESS/LUTS") + 0xCF8 + 19 * 2048
+            d[c : c + 2048] = bytes(min(255, i // 8) for i in range(2048))
+        self.assertRejected(variant("l1_dark", ed), "G5")
+
+    def test_l1_matrix_breaks_white(self):
+        def ed(d):
+            o = leaf_off("LUTS/PROCESS/LUTS") + 0xB44
+            v = list(struct.unpack_from("<9h", d, o))
+            v[0] += 900
+            struct.pack_into("<9h", d, o, *v)
+        self.assertRejected(variant("l1_bad", ed), "G5")
+
+    def test_trans_missing_glyph(self):
+        self.assertRejected(variant("glyph", lambda d: set_trans(d, {"zh_s.qm": {"Sharpening": "锐度🙂"}})), "G5")
+
+    def test_trans_format_spec(self):
+        key = "Updating firmware\nPlease wait\nComponent %s"
+        self.assertRejected(variant("fmt", lambda d: set_trans(d, {"zh_s.qm": {key: "固件升级中\n请等待\n正在写入"}})), "G5")
+
+    def test_trans_extra_line_in_menu_item(self):
+        self.assertRejected(variant("newline", lambda d: set_trans(d, {"zh_s.qm": {"Sharpening": "锐\n度"}})), "G5")
+
+    def test_trans_unsorted_index(self):
+        def ed(d):
+            set_trans(d, {"zh_s.qm": {"Sharpening": "锐度"}})
+            t = leaf_off("GUI/TRANS")
+            parsed = tt.parse_trans(bytes(d[t : t + ST.nodes["GUI/TRANS"]["size"]]))
+            lang = next(l for l in parsed["languages"] if not l.get("empty"))
+            io = t + lang["orig_idx_off"]
+            a, b = bytes(d[io : io + 8]), bytes(d[io + 8 : io + 16])
+            d[io : io + 8], d[io + 8 : io + 16] = b, a
+        self.assertRejected(variant("unsorted", ed), "G5")
+
+    def test_rules_id_range_changed(self):
+        def ed(d):
+            o, n = leaf_off("RULES"), ST.nodes["RULES"]["size"]
+            x = bytes(d[o : o + n]).replace(b'max="16"', b'max="99"', 1)
+            d[o : o + n] = x
+        self.assertRejected(variant("rules", ed), "G3")
+
+    def test_change_not_listed_in_rules(self):
+        def ed(d):
+            o, n = leaf_off("RULES"), ST.nodes["RULES"]["size"]
+            x = bytes(d[o : o + n])
+            s = x.index(b'<component name="luts">')
+            e = x.index(b"</component>", s) + len(b"</component>")
+            x = x[:s] + b" " * (e - s) + x[e:]
+            d[o : o + n] = x
+            m = leaf_off("LUTS/PROCESS/LUTS") + 0xB44
+            v = list(struct.unpack_from("<9h", d, m))
+            v[0] += 10
+            v[1] -= 10
+            struct.pack_into("<9h", d, m, *v)
+        self.assertRejected(variant("unlisted", ed), "G3")
+
+
+class GateBase(unittest.TestCase):
+    """以实机验证过的第三方基础包（Pro Max）为参照：派生包只能在色彩数据上不同。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.info = POLICY["bases"][0]
+        cls.base = g.Base(cls.info, ST.key)
+
+    def bvariant(self, name: str, edit) -> Path:
+        dec = bytearray(self.base.dec)
+        edit(dec)
+        p = TMP / f"{name}.upd"
+        p.write_bytes(g.seal_upd(bytes(dec), ST.key))
+        return p
+
+    def off(self, path: str) -> int:
+        return self.base.nodes[path]["off"]
+
+    def test_base_itself_passes(self):
+        r = gate(self.base.path, legacy=True)
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+        self.assertEqual((r["reference"], r["level"], r["changed"]), ("promax_v1.0", "none", []))
+        self.assertEqual(r["hardware_status"], "ok")
+
+    def test_unlocked_colour_slot_on_base(self):
+        def ed(d):
+            o = self.off("LUTS/PROCESS/LUTS") + 0xB44 + 19 * 18
+            v = list(struct.unpack_from("<9h", d, o))
+            v[0] += 100
+            v[1] -= 100
+            struct.pack_into("<9h", d, o, *v)
+        r = g.run_gate(self.bvariant("pm_look", ed), legacy=True)
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+        self.assertEqual((r["reference"], r["level"], r["changed"]), ("promax_v1.0", "L1", ["LUTS/PROCESS/LUTS"]))
+        self.assertEqual(r["hardware_status"], "unknown")
+
+    def test_film_looks_on_base(self):
+        looks = LAB / "film_looks" / "looks.json"
+        if not looks.exists():
+            self.skipTest("film_looks/looks.json not derived yet")
+        import m9_film_looks as fl
+        res = json.load(open(looks, encoding="utf-8"))
+
+        def ed(d):
+            o, n = self.off("LUTS/PROCESS/LUTS"), self.base.nodes["LUTS/PROCESS/LUTS"]["size"]
+            d[o : o + n] = fl.apply_looks(bytes(d[o : o + n]), res)
+        r = g.run_gate(self.bvariant("pm_film", ed), legacy=True)
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+        self.assertEqual((r["reference"], r["level"], r["changed"]), ("promax_v1.0", "L1", ["LUTS/PROCESS/LUTS"]))
+        # the stock looks are byte-identical to the base
+        old = self.base.leaf("LUTS/PROCESS/LUTS")
+        new = fl.apply_looks(old, res)
+        for m in POLICY["luts_protected"]["matrices"]:
+            self.assertEqual(new[0xB44 + m * 18 : 0xB44 + (m + 1) * 18], old[0xB44 + m * 18 : 0xB44 + (m + 1) * 18])
+        for c in POLICY["luts_protected"]["curves"]:
+            self.assertEqual(new[0xCF8 + c * 2048 : 0xCF8 + (c + 1) * 2048], old[0xCF8 + c * 2048 : 0xCF8 + (c + 1) * 2048])
+        self.assertEqual(new[0xCAC:0xCF8], old[0xCAC:0xCF8])
+        changed = [m for m in range(20) if new[0xB44 + m * 18 : 0xB44 + (m + 1) * 18] != old[0xB44 + m * 18 : 0xB44 + (m + 1) * 18]]
+        self.assertEqual(changed, [0, 1, 6, 7, 8, 9, 10, 11, 16, 17, 18, 19])
+
+    # ---- text (GUI/TRANS) on the base
+    def tvariant(self, name, data=None, mutate=None):
+        import m9_promax_l10n as l10n
+
+        def ed_tree(tree):
+            tr = self.base.leaf("GUI/TRANS")
+            if data is not None:
+                tr, _log = l10n.apply_text(tr, data)
+            if mutate is not None:
+                tr = mutate(tr)
+            l10n.set_leaf(tree, "GUI/TRANS", tr)
+        tree = l10n.parse_wad(self.base.dec)
+        ed_tree(tree)
+        p = TMP / f"{name}.upd"
+        p.write_bytes(g.seal_upd(l10n.build_wad(tree), ST.key))
+        return p
+
+    def test_repack_reproduces_base(self):
+        import m9_promax_l10n as l10n
+        self.assertEqual(l10n.build_wad(l10n.parse_wad(self.base.dec)), self.base.dec)
+
+    def test_text_added_and_replaced_on_base(self):
+        # 'Tone detail' exists in the two Chinese tables of the base, not in German
+        r = gate(self.tvariant("pm_text", {"de.qm": {"Tone detail": "Tonwertdetails", "Contrast": "Kontrast · Film"}}), legacy=True)
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+        self.assertEqual((r["reference"], r["level"], r["changed"]), ("promax_v1.0", "L2", ["GUI/TRANS"]))
+        self.assertEqual(len(r["trans_changes"]), 2)
+
+    def test_text_unknown_key_rejected(self):
+        r = gate(self.tvariant("pm_text_unknown", {"de.qm": {"No such string in BF547": "x"}}))
+        self.assertIn("G5", failed(r))
+
+    def test_text_too_wide_or_missing_glyph_rejected(self):
+        r = gate(self.tvariant("pm_text_wide", {"de.qm": {"Tone detail": "W" * 60}}))
+        self.assertIn("G5", failed(r))
+        r = gate(self.tvariant("pm_text_fmt", {"es.qm": {"Update failed (res: %d)\nPlease restart camera now": "Fallo\nReinicie"}}))
+        self.assertIn("G5", failed(r))
+
+    def test_text_key_removed_rejected(self):
+        import m9_trans_tool as tt
+
+        def drop(tr):
+            p = tt.parse_trans(tr)
+            lang = next(l for l in p["languages"] if l.get("name") == "de.qm")
+            lang["pairs"] = [x for x in lang["pairs"] if x["src"] != "Contrast"]
+            lang["count"] = len(lang["pairs"])
+            return tt.build_trans(p, target_size=None)
+        self.assertIn("G5", failed(gate(self.tvariant("pm_text_drop", mutate=drop))))
+
+    def test_text_size_limits(self):
+        # table larger than trans_max_size -> G5; and a GUI component over its limit -> G2
+        big = {"de.qm": {k: "Ä" * 70 + "\n" + "Ä" * 70 for k in ("Aim at a white wall or overcast sky\nDefocus, shoot 3 DNG",)}}
+        self.assertIn("G5", failed(gate(self.tvariant("pm_text_big", big))))
+        pol = json.loads(json.dumps(POLICY))
+        pol["component_max_size"] = {}
+        r = g.run_gate(self.tvariant("pm_text_gui", {"de.qm": {"Tone detail": "Tonwertdetails"}}), pol, legacy=False)
+        self.assertIn("G2", failed(r))
+
+    def test_l10n_package(self):
+        import m9_promax_l10n as l10n
+        if not l10n.DATA.exists():
+            self.skipTest("l10n data missing")
+        st, base, data = l10n.load_inputs()
+        dec, _trans, log = l10n.make(st, base, data)
+        p = TMP / "pm_l10n.upd"
+        p.write_bytes(g.seal_upd(dec, ST.key))
+        r = gate(p, legacy=True)
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+        self.assertEqual((r["reference"], r["level"]), ("promax_v1.0", "L3"))
+        self.assertEqual(sorted(r["changed"]), ["BF547", "GUI/TRANS", "LUTS/PROCESS/LUTS"])
+        self.assertEqual({e["lang"] for e in log}, {"de.qm", "fr.qm", "it.qm", "es.qm", "jp.qm", "zh.qm", "zh_s.qm", "ru.qm"})
+
+    # ---- main program on the base: text slot and registered patch set
+    def mvariant(self, name, edit_bf=None, data=None):
+        import m9_promax_l10n as l10n
+        tree = l10n.parse_wad(self.base.dec)
+        if data is not None:
+            tr, _log = l10n.apply_text(self.base.leaf("GUI/TRANS"), data)
+            l10n.set_leaf(tree, "GUI/TRANS", tr)
+        if edit_bf is not None:
+            bf = bytearray(self.base.leaf("BF547"))
+            edit_bf(bf)
+            l10n.set_leaf(tree, "BF547", bytes(bf))
+        p = TMP / f"{name}.upd"
+        p.write_bytes(g.seal_upd(l10n.build_wad(tree), ST.key))
+        return p
+
+    SLOT = 0xE9BC4 - 0x20000
+
+    def test_version_text_slot(self):
+        def ed(bf):
+            bf[self.SLOT:self.SLOT + 8] = b"XLAB v7\0"
+        r = gate(self.mvariant("pm_slot", ed))
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+        self.assertEqual((r["reference"], r["level"], r["changed"]), ("promax_v1.0", "L3", ["BF547"]))
+
+    def test_version_text_slot_rules(self):
+        def no_nul(bf):
+            bf[self.SLOT:self.SLOT + 8] = b"XLAB v77"
+        def not_ascii(bf):
+            bf[self.SLOT:self.SLOT + 8] = b"XL\x01B\0\0\0\0"
+        def junk_after(bf):
+            bf[self.SLOT:self.SLOT + 8] = b"XL\0B\0\0\0\0"
+        for name, ed in (("no_nul", no_nul), ("not_ascii", not_ascii), ("junk_after", junk_after)):
+            self.assertIn("G5", failed(gate(self.mvariant("pm_slot_" + name, ed))), name)
+
+    def test_other_version_strings_stay_locked(self):
+        # the EXIF "Software" copy of 1.216 is not a registered slot: no longer the base -> L4 vs stock
+        def ed(bf):
+            o = 0xE9315 - 0x20000
+            self.assertEqual(bytes(bf[o:o + 5]), b"1.216")
+            bf[o:o + 5] = b"XLAB7"
+        r = gate(self.mvariant("pm_exif", ed))
+        self.assertEqual(r["verdict"], "FAIL")
+        self.assertEqual(r["reference"], "stock")
+
+    def test_info_patch_set_whole_or_nothing(self):
+        import m9_info_i18n as ii
+        ps = ii.patches(self.base.leaf("BF547"))
+        reg = POLICY["bases"][0]["bf547_patch_sets"][0]["patches"]
+        self.assertEqual([(int(p["addr"], 16), p["old"], p["new"]) for p in reg],
+                         [(p["addr"], p["old"].hex(), p["new"].hex()) for p in ps])
+        def whole(bf):
+            bf[:] = ii.apply(bytes(bf))
+        r = gate(self.mvariant("pm_info", whole))
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+        self.assertEqual(r["level"], "L3")
+        def part(bf):                       # strings replaced, calls not redirected
+            for p in ps[6:12]:
+                bf[p["addr"] - 0x20000:p["addr"] - 0x20000 + len(p["new"])] = p["new"]
+        self.assertIn("G5", failed(gate(self.mvariant("pm_info_part", part))))
+        def other(bf):                      # a registered call site sent somewhere else
+            o = ps[0]["addr"] - 0x20000
+            bf[o:o + 4] = bytes.fromhex("01e3104e")
+        self.assertIn("G5", failed(gate(self.mvariant("pm_info_other", other))))
+
+    def test_info_keys_need_the_patch(self):
+        import m9_info_i18n as ii
+        data = {"de.qm": {"Card": "SD-Karte"}}
+        # without the patch the program has no string "Card": the key is unknown
+        self.assertIn("G5", failed(gate(self.mvariant("pm_card_nopatch", None, data))))
+        def whole(bf):
+            bf[:] = ii.apply(bytes(bf))
+        r = gate(self.mvariant("pm_card", whole, data))
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+        wide = {"jp.qm": {"Shutter": "シャッター"}}   # 90 px: touches the card border
+        self.assertIn("G5", failed(gate(self.mvariant("pm_card_wide", whole, wide))))
+
+    def test_info_iso_card(self):
+        import m9_info_i18n as ii
+        import m9_info_iso as iso
+        b0 = self.base.leaf("BF547")
+        ps = iso.patches(ii.apply(b0))
+        reg = [s for s in POLICY["bases"][0]["bf547_patch_sets"] if s["name"] == "INFO 页左下卡片显示 ISO"][0]["patches"]
+        self.assertEqual([(int(p["addr"], 16), p["new"]) for p in reg], [(p["addr"], p["new"].hex()) for p in ps])
+        for p in reg:                       # registered old bytes are the base's, not the i18n-patched ones
+            o = int(p["addr"], 16) - 0x20000
+            self.assertEqual(b0[o:o + len(p["old"]) // 2].hex(), p["old"])
+        def both(bf):
+            bf[:] = iso.apply(ii.apply(bytes(bf)))
+        auto = {"de.qm": {"Auto ": "Auto"}, "ru.qm": {"Auto ": "Авто"}}
+        r = gate(self.mvariant("pm_iso", both, auto))
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+        self.assertEqual(r["level"], "L3")
+        # the title now reads "ISO": the key "Card" is no longer a string of the program
+        self.assertIn("G5", failed(gate(self.mvariant("pm_iso_card", both, {"de.qm": {"Card": "SD-Karte"}}))))
+        # "Auto " wider than the card's 82 px
+        self.assertIn("G5", failed(gate(self.mvariant("pm_iso_wide", both, {"ru.qm": {"Auto ": "Автоматический"}}))))
+        def no_code(bf):                    # title and call site changed, routine missing
+            bf[:] = ii.apply(bytes(bf))
+            for p in ps[:2]:
+                bf[p["addr"] - 0x20000:p["addr"] - 0x20000 + len(p["new"])] = p["new"]
+        self.assertIn("G5", failed(gate(self.mvariant("pm_iso_nocode", no_code))))
+        def other_title(bf):                # i18n set applied, its title slot holds something unregistered
+            bf[:] = ii.apply(bytes(bf))
+            bf[iso.TITLE - 0x20000:iso.TITLE - 0x20000 + 6] = b"Film\0\0"
+        self.assertIn("G5", failed(gate(self.mvariant("pm_iso_title", other_title))))
+        def iso_only(bf):                   # ISO set without the i18n set: each set stands on its own
+            for p in reg:
+                o = int(p["addr"], 16) - 0x20000
+                bf[o:o + len(p["new"]) // 2] = bytes.fromhex(p["new"])
+        r = gate(self.mvariant("pm_iso_only", iso_only))
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+
+    def test_info_grid_page(self):
+        import m9_info_i18n as ii
+        import m9_info_iso as iso
+        import m9_info_grid as grid
+        b0 = self.base.leaf("BF547")
+        ps = grid.patches(iso.apply(ii.apply(b0)))
+        reg = [s for s in POLICY["bases"][0]["bf547_patch_sets"] if s["name"] == "INFO 页格子版式"][0]["patches"]
+        self.assertEqual([(int(p["addr"], 16), p["new"]) for p in reg], [(p["addr"], p["new"].hex()) for p in ps])
+        o, n = grid.DRAW - 0x20000, grid.DRAW_END - grid.DRAW
+        self.assertEqual((len(reg), len(reg[0]["new"]) // 2), (1, n))
+        self.assertEqual(b0[o:o + n].hex(), reg[0]["old"])           # registered old bytes are the base's
+        self.assertGreater(ps[0]["verified"], 300)                    # every instruction checked by the disassembler
+        self.assertFalse(any(ps[0]["new"][ps[0]["used"]:]))           # the rest of the old routine is NOP
+        def all3(bf):
+            bf[:] = grid.apply(iso.apply(ii.apply(bytes(bf))))
+        r = gate(self.mvariant("pm_grid", all3))
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+        self.assertEqual(r["level"], "L3")
+        raw = bytes.fromhex(reg[0]["new"])
+        def no_iso(bf):                     # calls iso_fmt, which is not there
+            bf[:] = ii.apply(bytes(bf)); bf[o:o + n] = raw
+        self.assertIn("G5", failed(gate(self.mvariant("pm_grid_noiso", no_iso))))
+        def alone(bf):
+            bf[o:o + n] = raw
+        self.assertIn("G5", failed(gate(self.mvariant("pm_grid_alone", alone))))
+        def one_byte(bf):
+            all3(bf); bf[o + 0x40] ^= 1
+        self.assertIn("G5", failed(gate(self.mvariant("pm_grid_byte", one_byte))))
+        def tail(bf):                       # something in the NOP tail of the old routine
+            all3(bf); bf[o + n - 2] = 0x10
+        self.assertIn("G5", failed(gate(self.mvariant("pm_grid_tail", tail))))
+        def test_values(bf):                # the emulator-only build with fixed values
+            bf[:] = grid.apply(iso.apply(ii.apply(bytes(bf))),
+                               test={"batt": 15, "free": 300, "total": 3900, "shots": "9999", "lens": "X"})
+        self.assertIn("G5", failed(gate(self.mvariant("pm_grid_test", test_values))))
+
+    def test_info_dots_page(self):
+        import m9_info_i18n as ii
+        import m9_info_iso as iso
+        import m9_info_grid as grid
+        import m9_info_dots as dots
+        b0 = self.base.leaf("BF547")
+        ps = dots.patches(iso.apply(ii.apply(b0)))
+        reg = [s for s in POLICY["bases"][0]["bf547_patch_sets"] if s["name"] == "INFO 页点阵版式"][0]["patches"]
+        self.assertEqual([(int(p["addr"], 16), p["new"]) for p in reg], [(p["addr"], p["new"].hex()) for p in ps])
+        o, n = dots.START - 0x20000, dots.DRAW_END - dots.START
+        self.assertEqual((len(reg), len(reg[0]["new"]) // 2), (1, n))
+        self.assertEqual(b0[o:o + n].hex(), reg[0]["old"])           # registered old bytes are the base's
+        self.assertGreater(ps[0]["verified"], 450)                    # every instruction checked by the disassembler
+        self.assertFalse(any(ps[0]["new"][ps[0]["used"]:]))           # behind the data: NOP
+        gap = ps[0]["new"][ps[0]["helpers"]:dots.DRAW - dots.START]
+        self.assertFalse(any(gap))                                    # between the helpers and the entry: NOP
+        self.assertEqual(b0[dots.SLOT - 0x20000:dots.SLOT - 0x20000 + 4], dots.DRAW.to_bytes(4, "little"))  # entry stays
+        def all3(bf):
+            bf[:] = dots.apply(iso.apply(ii.apply(bytes(bf))))
+        r = gate(self.mvariant("pm_dots", all3))
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+        self.assertEqual(r["level"], "L3")
+        raw = bytes.fromhex(reg[0]["new"])
+        def no_iso(bf):                     # calls iso_fmt, which is not there
+            bf[:] = ii.apply(bytes(bf)); bf[o:o + n] = raw
+        self.assertIn("G5", failed(gate(self.mvariant("pm_dots_noiso", no_iso))))
+        def alone(bf):
+            bf[o:o + n] = raw
+        self.assertIn("G5", failed(gate(self.mvariant("pm_dots_alone", alone))))
+        def one_byte(bf):
+            all3(bf); bf[o + 0x40] ^= 1
+        self.assertIn("G5", failed(gate(self.mvariant("pm_dots_byte", one_byte))))
+        def in_gap(bf):                     # something in the NOP gap in front of the entry
+            all3(bf); bf[dots.DRAW - 0x20000 - 2] = 0x10
+        self.assertIn("G5", failed(gate(self.mvariant("pm_dots_gap", in_gap))))
+        def tail(bf):                       # something in the NOP tail
+            all3(bf); bf[o + n - 2] = 0x10
+        self.assertIn("G5", failed(gate(self.mvariant("pm_dots_tail", tail))))
+        def digits(bf):                     # the dot digit table right behind the range is not part of the set
+            all3(bf); bf[dots.DOTD - 0x20000 + 4] ^= 1
+        self.assertIn("G5", failed(gate(self.mvariant("pm_dots_digits", digits))))
+        def three_rows(bf):                 # the other layout is not registered
+            bf[:] = dots.apply(iso.apply(ii.apply(bytes(bf))), "3")
+        self.assertIn("G5", failed(gate(self.mvariant("pm_dots_3", three_rows))))
+        def test_values(bf):                # the emulator-only build with fixed values and the exposure indicator
+            bf[:] = dots.apply(iso.apply(ii.apply(bytes(bf))), "4",
+                               {"batt": 15, "free": 300, "total": 3900, "shots": "38", "lens": "X", "meter": 0})
+        self.assertIn("G5", failed(gate(self.mvariant("pm_dots_test", test_values))))
+        def grid_still(bf):                 # the grid layout (v9) still stands on its own
+            bf[:] = grid.apply(iso.apply(ii.apply(bytes(bf))))
+        r = gate(self.mvariant("pm_dots_grid", grid_still))
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+
+    def test_info_dots_auto(self):
+        import m9_info_i18n as ii
+        import m9_info_iso as iso
+        import m9_info_dots as dots
+        b0 = self.base.leaf("BF547")
+        ps = dots.patches(iso.apply(ii.apply(b0)), "4a")
+        sets = {s["name"]: s["patches"] for s in POLICY["bases"][0]["bf547_patch_sets"]}
+        reg, v10 = sets["INFO 页点阵版式（Auto 点阵）"], sets["INFO 页点阵版式"]
+        self.assertEqual([(int(p["addr"], 16), p["new"]) for p in reg], [(p["addr"], p["new"].hex()) for p in ps])
+        o, n = dots.START - 0x20000, dots.DRAW_END - dots.START
+        self.assertEqual((len(reg), len(reg[0]["new"]) // 2), (1, n))
+        self.assertEqual(reg[0]["old"], v10[0]["old"])               # same range, same base bytes as the v10 set
+        self.assertNotEqual(reg[0]["new"], v10[0]["new"])
+        self.assertGreater(ps[0]["verified"], 450)
+        self.assertFalse(any(ps[0]["new"][ps[0]["used"]:]))
+        self.assertFalse(any(ps[0]["new"][ps[0]["helpers"]:dots.DRAW - dots.START]))
+        self.assertIn(b"Auto\0", ps[0]["new"])
+        def all3(bf):
+            bf[:] = dots.apply(iso.apply(ii.apply(bytes(bf))), "4a")
+        r = gate(self.mvariant("pm_dotsa", all3))
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+        self.assertEqual(r["level"], "L3")
+        raw = bytes.fromhex(reg[0]["new"])
+        def no_iso(bf):
+            bf[:] = ii.apply(bytes(bf)); bf[o:o + n] = raw
+        self.assertIn("G5", failed(gate(self.mvariant("pm_dotsa_noiso", no_iso))))
+        def one_byte(bf):
+            all3(bf); bf[o + 0x40] ^= 1
+        self.assertIn("G5", failed(gate(self.mvariant("pm_dotsa_byte", one_byte))))
+        def mixed(bf):                      # first half of one set, second half of the other
+            all3(bf); bf[o:o + n // 2] = bytes.fromhex(v10[0]["new"])[:n // 2]
+        self.assertIn("G5", failed(gate(self.mvariant("pm_dotsa_mixed", mixed))))
+        def test_values(bf):
+            bf[:] = dots.apply(iso.apply(ii.apply(bytes(bf))), "4a",
+                               {"batt": 15, "free": 300, "total": 3900, "shots": "38", "lens": "X", "iso": "Auto"})
+        self.assertIn("G5", failed(gate(self.mvariant("pm_dotsa_test", test_values))))
+
+    def test_info_meter(self):
+        """XLAB 12: the exposure indicator (dots variant 4m + m9_info_meter) is one registered set of four patches"""
+        import m9_info_i18n as ii
+        import m9_info_iso as iso
+        import m9_info_dots as dots
+        import m9_info_meter as meter
+        b0 = self.base.leaf("BF547")
+        ps = dots.patches(iso.apply(ii.apply(b0)), "4m")
+        sets = {s["name"]: s for s in POLICY["bases"][0]["bf547_patch_sets"]}
+        reg, v11 = sets["INFO 页曝光指示"]["patches"], sets["INFO 页点阵版式（Auto 点阵）"]["patches"]
+        self.assertEqual(sets["INFO 页曝光指示"]["requires"], ["INFO 页标题跟随语言", "INFO 页左下卡片显示 ISO"])
+        self.assertEqual([(int(p["addr"], 16), p["new"]) for p in reg], [(p["addr"], p["new"].hex()) for p in ps])
+        self.assertEqual([p["addr"] for p in ps], [dots.START, meter.R1, meter.R2, meter.SLOT])
+        for p in reg:                                                # old = the registered base itself
+            o = int(p["addr"], 16) - 0x20000
+            self.assertEqual(p["old"], b0[o:o + len(p["new"]) // 2].hex())
+        self.assertEqual(reg[0]["old"], v11[0]["old"])
+        self.assertNotEqual(reg[0]["new"], v11[0]["new"])
+        # the regions: behind iso_fmt and inside its area; the stock dead code behind Pro Max's fp_erase
+        self.assertGreaterEqual(meter.R1, iso.ORG + len(iso.code().assemble()))
+        self.assertLessEqual(meter.R1 + len(ps[1]["new"]), meter.R1_END)
+        self.assertLessEqual(meter.R2 + len(ps[2]["new"]), meter.R2_END)
+        self.assertEqual(b0[meter.R2 - 0x20000:meter.R2_END - 0x20000],
+                         ST.leaf("BF547")[meter.R2 - 0x20000:meter.R2_END - 0x20000])
+        self.assertFalse(any(ps[1]["new"][-16:]))                    # the four variables start as zero
+        self.assertGreater(ps[1]["verified"] + ps[2]["verified"], 200)
+        # the slot: Pro Max's event method -> hook, which lies in region 1
+        a1, a2 = meter.code()
+        self.assertEqual(ps[3]["old"], (0x27340).to_bytes(4, "little"))
+        self.assertEqual(int.from_bytes(ps[3]["new"], "little"), a1.labels["hook"])
+        self.assertEqual(a2.labels["meter_full"], meter.METER_FULL)
+        # every CALL / JUMP.L that leaves the two regions goes to a known routine of the base
+        known = {meter.STOCK_EVENT, meter.ACQ_IOCTL, meter.POST, meter.DELAY, meter.NOW, meter.VISIBLE, dots.FILLR}
+        inside = lambda t: meter.R1 <= t < meter.R1 + len(ps[1]["new"]) or meter.R2 <= t < meter.R2 + len(ps[2]["new"])
+        import struct as _s
+        for p in ps[1:3]:
+            body, pc = p["new"], 0
+            end = len(body) - (16 if p is ps[1] else 24)            # code only: not the variables / the symbols
+            while pc < end:
+                w0 = _s.unpack_from("<H", body, pc)[0]
+                long = (w0 & 0xC000) == 0xC000 and (w0 & 0xF000) != 0xF000 or (w0 & 0xF000) == 0xE000
+                if w0 & 0xFF00 in (0xE200, 0xE300):
+                    off = ((w0 & 0xFF) << 16) | _s.unpack_from("<H", body, pc + 2)[0]
+                    t = p["addr"] + pc + (off - (1 << 24) if off & 0x800000 else off) * 2
+                    self.assertTrue(inside(t) or t in known, f"{p['addr'] + pc:#x} -> {t:#x}")
+                pc += 4 if long else 2
+        def all4(bf):
+            bf[:] = dots.apply(iso.apply(ii.apply(bytes(bf))), "4m")
+        r = gate(self.mvariant("pm_meter", all4))
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+        self.assertEqual(r["level"], "L3")
+        def no_hook(bf):                    # the code without the event method slot: not a registered state
+            all4(bf); bf[meter.SLOT - 0x20000:meter.SLOT - 0x20000 + 4] = (0x27340).to_bytes(4, "little")
+        self.assertIn("G5", failed(gate(self.mvariant("pm_meter_nohook", no_hook))))
+        def hook_only(bf):                  # the slot pointing at code that is not there
+            bf[:] = dots.apply(iso.apply(ii.apply(bytes(bf))), "4a")
+            bf[meter.SLOT - 0x20000:meter.SLOT - 0x20000 + 4] = ps[3]["new"]
+        self.assertIn("G5", failed(gate(self.mvariant("pm_meter_hookonly", hook_only))))
+        def one_byte(bf):                   # a changed threshold
+            all4(bf); bf[meter.R2 - 0x20000 + 0x90] ^= 1
+        self.assertIn("G5", failed(gate(self.mvariant("pm_meter_byte", one_byte))))
+        def page_only(bf):                  # the page calling meter_full without the code behind it
+            bf[:] = dots.apply(iso.apply(ii.apply(bytes(bf))), "4a")
+            o, n = dots.START - 0x20000, dots.DRAW_END - dots.START
+            bf[o:o + n] = ps[0]["new"]
+        self.assertIn("G5", failed(gate(self.mvariant("pm_meter_pageonly", page_only))))
+        def v11_page(bf):                   # the XLAB 11 page with the meter code and hook in place. The gate lets a
+            all4(bf); o, n = dots.START - 0x20000, dots.DRAW_END - dots.START   # complete set take over a range of
+            bf[o:o + n] = bytes.fromhex(v11[0]["new"])                          # another, so this passes: the code
+        r = gate(self.mvariant("pm_meter_mixed", v11_page))                     # is there but nothing calls it and
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])   # no tick is ever posted
+        def test_values(bf):                # the emulator-only build with fixed values
+            bf[:] = dots.apply(iso.apply(ii.apply(bytes(bf))), "4m",
+                               {"batt": 15, "free": 300, "total": 3900, "shots": "38", "lens": "X", "shutter": "M 1/250s"})
+        self.assertIn("G5", failed(gate(self.mvariant("pm_meter_test", test_values))))
+        def v11_still(bf):                  # XLAB 11 still stands on its own
+            bf[:] = dots.apply(iso.apply(ii.apply(bytes(bf))), "4a")
+        r = gate(self.mvariant("pm_meter_v11", v11_still))
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+
+    def test_wb_shift_only_in_chinese_tables(self):
+        r = gate(self.mvariant("pm_wbshift", None, {"de.qm": {"WB shift": "WB-Verschiebung"}}))
+        self.assertIn("G5", failed(r))
+
+    def test_flashed_film_v1_still_accepted(self):
+        p = LAB / "output" / "m9_v1216_promax_film_v1.upd"
+        if not p.exists():
+            self.skipTest("film v1 package not present")
+        r = gate(p)
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+
+    def test_protected_slot_on_base(self):
+        def ed(d):
+            o = self.off("LUTS/PROCESS/LUTS") + 0xCF8 + 2 * 2048 + 1000
+            d[o] = min(255, d[o] + 1)
+        self.assertIn("G5", failed(gate(self.bvariant("pm_protected", ed))))
+
+    def test_base_bf561_changed(self):
+        def ed(d):
+            d[self.off("BF561/bf0") + 0x100] ^= 1
+        self.assertIn("G4", failed(gate(self.bvariant("pm_bf561", ed))))
+
+    def test_base_lens_changed(self):
+        def ed(d):
+            d[self.off("LUTS/PROCESS/LENS") + 0x500] ^= 1
+        self.assertIn("G4", failed(gate(self.bvariant("pm_lens", ed))))
+
+    def test_base_bf547_changed_falls_back_to_stock(self):
+        def ed(d):
+            d[self.off("BF547") + 0x7400] ^= 1
+        r = gate(self.bvariant("pm_bf547", ed))
+        self.assertEqual(r["reference"], "stock")
+        self.assertEqual(r["verdict"], "FAIL")
+        self.assertIn("G4", failed(r))
+
+    def test_base_file_must_match_policy(self):
+        pol = json.loads(json.dumps(POLICY))
+        pol["bases"][0]["sha256"] = "0" * 64
+        r = g.run_gate(self.base.path, pol, legacy=False)
+        self.assertEqual(r["reference"], "stock")
+        self.assertEqual(r["verdict"], "FAIL")
+
+    def test_card_prep_writes_base(self):
+        d = Path(tempfile.mkdtemp(prefix="m9card_"))
+        (d / "card").mkdir()
+        old_log, cp.LOG = cp.LOG, d / "log.jsonl"
+        try:
+            e = cp.prep_upd(self.base.path, d / "card", test_dir=True)
+        finally:
+            cp.LOG = old_log
+        self.assertEqual(e["readback"], "OK")
+        self.assertEqual(cp.sha256_file(d / "card" / cp.CARD_NAME), self.info["sha256"])
+
+
+class CardPrep(unittest.TestCase):
+    def setUp(self):
+        self.card = Path(tempfile.mkdtemp(prefix="m9card_"))
+        cp.LOG = TMP / "flash_log.jsonl"
+
+    def test_refuses_failing_package(self):
+        bad = TMP / "card_badcrc.upd"
+        raw = bytearray(Path(POLICY["rollback_package"]).read_bytes())
+        raw[-1] ^= 0xFF
+        bad.write_bytes(raw)
+        with self.assertRaises(cp.Refuse):
+            cp.prep_upd(bad, self.card, test_dir=True)
+        self.assertFalse((self.card / cp.CARD_NAME).exists())
+
+    def test_incomplete_build_needs_ack(self):
+        v5 = OUT / "m9_v1216_v5_awb_bal_menu_zh.upd"
+        with self.assertRaises(cp.Refuse):
+            cp.prep_upd(v5, self.card, test_dir=True)
+        self.assertFalse((self.card / cp.CARD_NAME).exists())
+        e = cp.prep_upd(v5, self.card, test_dir=True, ack_known_issues=True)
+        self.assertEqual(e["hardware_status"], "incomplete")
+
+    def test_writes_passing_package_and_reads_back(self):
+        src = Path(POLICY["rollback_package"])
+        e = cp.prep_upd(src, self.card, test_dir=True)
+        self.assertEqual(e["readback"], "OK")
+        self.assertEqual(cp.sha256_file(self.card / cp.CARD_NAME), POLICY["stock"]["sha256"])
+
+    def test_refuses_when_card_has_other_upd(self):
+        (self.card / "m9.upd").write_bytes(b"x")
+        with self.assertRaises(cp.Refuse):
+            cp.prep_upd(Path(POLICY["rollback_package"]), self.card, test_dir=True)
+
+    def test_dbgcmd_allowlist(self):
+        with self.assertRaises(cp.Refuse):
+            cp.prep_dbgcmd(["ep 0 0"], self.card, test_dir=True)
+        cp.prep_dbgcmd(["song"], self.card, test_dir=True)
+        self.assertIn("song", (self.card / cp.DBG_NAME).read_text())
+
+    def test_test_dir_cannot_be_real_volume(self):
+        with self.assertRaises(cp.Refuse):
+            cp.check_volume(Path("/Volumes/Macintosh HD"), test_dir=True)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

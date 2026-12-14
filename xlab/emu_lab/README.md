@@ -1,0 +1,145 @@
+# 模拟器（先在这里刷、再上相机）
+
+状态（2026-12-12）：已搭好并跑通。模拟器来自 Pro Max 项目（`third_party/leica-m9-lijianle/emu/`，MIT），
+用 GDB 16.3 自带的 Blackfin 模拟器运行固件里的 BF547 主控程序。屏幕内容是固件自己画的，升级也是固件自己的升级程序写闪存。
+
+**它能验证的**：开机、菜单 / SET / INFO 的文字和排版（逐像素）、各语言、SD 卡升级全流程、升级后闪存内容、刷回官方。
+**它验证不了的**：拍照、回放、色彩和胶片风格的画面效果（传感器、FPGA、图像处理器 BF561 都没有模拟）；真实闪存芯片、电源和按键硬件。
+所以模拟器通过 ≠ 实机通过，但能在上相机前拦住“文字排版错”“菜单逻辑错”“升级流程走不通”这几类问题。
+
+## 搭建（只需一次，已完成）
+
+1. 下载 `gdb-16.3.tar.xz`（24.4 MB，来自 ftp.gnu.org/gnu/gdb/，SHA-256 `bcfcd095528a987917acf9fff3f1672181694926cc18d609c99d0042c00224c5`；本机没有 gpg，没验签名，只核对了大小与服务器一致）放到 `third_party/leica-m9-lijianle/emu/dl/`，解压到 `emu/src/`。
+2. `sh emu/patch-sim.sh`，再按该项目 `docs/DEVELOPMENT.md` 的 configure / `make -j8 all-sim` 编译（约 3 分钟，产物 `emu/build-sim/sim/bfin/run`）。
+3. 该项目的 `emu/run.sh` 需要带 Blackfin 目标的 objcopy，本机没有；用本工程的 `scripts/m9_emu_objcopy.py` 代替（环境变量 `OBJCOPY`），它只做一件事：把主程序包成最小的 ELF。
+
+模拟器只在本机 127.0.0.1 监听，只读写 `emu/work/` 下的文件（都在该仓库的 .gitignore 里）。
+
+## 用法
+
+```
+# 1. 用某个固件包生成闪存，建一张空 SD 卡镜像
+cd third_party/leica-m9-lijianle
+python3 -I emu/mkflash.py <基础固件.upd> --out emu/work/x1
+python3 -I emu/mksd.py emu/work/x1/sd.img
+
+# 2. 启动（浏览器打开 http://127.0.0.1:8771/ 可以手动点按键）
+OBJCOPY=<工程>/scripts/m9_emu_objcopy.py M9_FLASH=emu/work/x1/flash.bin \
+  python3 -I emu/live.py --port 8771 --state emu/work/x1 --sd emu/work/x1/sd.img --speed 8
+
+# 3. 在模拟器里走一遍真正的升级，并核对写进闪存的内容（相机要处于关机）
+python3 scripts/m9_emu_update.py --port 8771 --state x1 output/<候选包>.upd
+
+# 4. 逐语言截图：菜单各页、反差 / 饱和度弹窗、坏点屏蔽提示页、INFO、SET
+python3 scripts/m9_emu_drive.py --port 8771 on menu
+python3 scripts/m9_emu_langs.py --port 8771 --out emu_lab/shots/<版本> --lang <当前语言> en de fr it es jp zh zh_s ru   # 全部九种约 27 分钟
+```
+
+| 脚本 | 作用 |
+| --- | --- |
+| `scripts/m9_emu_objcopy.py` | 代替 objcopy |
+| `scripts/m9_emu_drive.py` | 通过模拟器的本机接口开关机、按键、截图；按键后等屏幕变化，没变就重按（固件的按键扫描会漏掉过快的按键） |
+| `scripts/m9_emu_update.py` | 把固件包放进卡镜像 → 开机 → 选 Yes → 等升级程序跑完 → 关机 → `mkflash.py --check` |
+| `scripts/m9_emu_langs.py` | 逐语言走菜单并截图 |
+| `scripts/m9_emu_sheet.py` | 把截图拼成一张 |
+| `scripts/m9_bfdis.c` → `emu_lab/bin/m9_bfdis` | Blackfin 反汇编器（2026-12-13）。用模拟器编译时生成的 libopcodes，和 objdump 是同一个解码器。`m9_bfdis 文件 装载地址 起 止`（十六进制）。编译命令见文件开头和下面 |
+
+`scripts/m9_m16dis.c` 是顶盖控制器（M16C）的反汇编器（2026-12-13），用模拟器源码里 gdb-16.3 的 m32c 解码器，编译命令写在文件开头；输入是从 0xc0000 起的平铺镜像（把 `extracted/unpacked/03_BODY.srec` 的 S2 记录铺开）。只用来读程序，控制器固件不改。
+
+**假控制器的测光回答（2026-12-14，本项目对模拟器的一处改动）**：`third_party/leica-m9-lijianle/emu/m9hle.c` 里假控制器对命令 33（读机身状态）原来一律回答 27 个 0。现在环境变量 `M9_MCU_INFO` 指向一个文本文件时，回答的 27 个数据字节取自该文件（十六进制，每次收到命令都重新读，所以运行中可以改“测到的亮度”）；没设这个变量时和原来完全一样。改动保存在 [m9hle_mcu_info.patch](m9hle_mcu_info.patch)（12 行；重新拉取第三方仓库后用 `git apply` 打上，再 `make -C emu/build-sim all-sim`）。字节位置（文件里第 0 字节 = 回答的第 2 字节）：2–3 亮度值 Bv，13 曝光模式，14–15 快门值 Tv，都是小端、单位 1/256 档。例：ISO 160、1/125 秒曝光正确时 Bv = 1280 + 1792 − 1450 = 1622。启动 `emu/live.py` 时在前面加 `M9_MCU_INFO=文件路径`（加 `M9_MCU_LOG=1` 可在 `sim.log` 里看到每次询问和回答）。
+
+编译反汇编器（模拟器编译过之后才有这些库）：
+
+```
+E=third_party/leica-m9-lijianle/emu
+cc -O1 -o emu_lab/bin/m9_bfdis scripts/m9_bfdis.c -I$E/build-sim/bfd -I$E/src/gdb-16.3/include \
+   $E/build-sim/opcodes/libopcodes.a $E/build-sim/bfd/.libs/libbfd.a $E/build-sim/libiberty/libiberty.a \
+   $E/build-sim/libsframe/.libs/libsframe.a -lz
+```
+
+ISO 键在模拟器里叫 `key_t`：按住它再按方向键选 ISO，松开后回到原来的画面。
+
+## 已有结果（2026-12-12，`output/m9_v1216_promax_xlab_v7.upd`）
+
+| 检查 | 结果 | 证据 |
+| --- | --- | --- |
+| 相机自己的升级程序刷入 v7 | 六个组件都返回 0，升级文件被删除，闪存各分区与包一致 | `shots/update/` |
+| 九种语言逐页截图 | 无截断、无溢出；固件行显示 XLAB v7；INFO 标题随语言变化 | `shots/v7_<语言>.png`（每种 12 张拼图），原图在 `shots/v7/` |
+| 从 v7 刷回官方 1.216 | 出现升级提问、升级完成、各分区与官方包一致、能开机进原厂菜单 | `shots/rollback.png` |
+
+## v8 的结果（2026-12-13，`output/m9_v1216_promax_xlab_v8.upd`）
+
+| 检查 | 结果 | 证据 |
+| --- | --- | --- |
+| 从 v7 的闪存升级到 v8 | 相机自己的升级程序完成，闪存各分区与包一致 | `shots/v8/m9_v1216_promax_xlab_v8_*.png` |
+| INFO 页左下卡片 | 标题 ISO；按住 ISO 键改设置后，回到 INFO 页依次显示 160、200、80、自动 | `shots/v8/01_info_first.png`、`06_info_iso200.png`、`07_info_pull80.png`、`08_info_auto.png` |
+| 九种语言 | INFO 页“自动”各语言显示正常，无截断；固件行显示 XLAB v8 | `shots/v8_info_all.png`、`shots/v8_firmware_all.png`，原图在 `shots/v8/` |
+| 其余页面 | 与 v7 的截图逐像素比较：除日期时间、固件行的数字、INFO 页、SET 菜单的光标位置外完全相同 | `shots/v7/` 对 `shots/v8/` |
+| 从 v8 刷回官方 1.216 | 升级完成，各分区与官方包一致，能开机进原厂菜单和原厂 INFO 页 | `shots/v8_rollback.png` |
+| 无压缩 DNG 与 JPG 同时选 | 菜单“DNG 设置”选无压缩、SET 菜单“压缩”选 DNG & JPG fine 可以同时成立；此时 INFO 页剩余张数从 463 变成 91（3.9 GB 的卡，约 43 MB 一张 = 37.3 MB 的无压缩 DNG + JPG） | `shots/v8/12_dng_uncompressed.png`、`15_set_after.png`、`19_info_dng_jpg.png` |
+
+模拟器不能拍照，所以“无压缩 DNG + JPG”只验证到菜单和张数估算，没有真的写出文件。
+
+## XLAB 12 的结果（2026-12-14，`output/m9_v1216_promax_xlab_v12.upd`，手动曝光时的曝光指示）
+
+假控制器的测光值由 `M9_MCU_INFO` 指向的文件给出（见上面“假控制器的测光回答”）。
+
+| 检查 | 结果 | 证据 |
+| --- | --- | --- |
+| 从 XLAB 11 的闪存升级到 XLAB 12 | 相机自己的升级程序完成，闪存各分区与包一致 | `shots/v12/m9_v1216_promax_xlab_v12_*.png` |
+| 五种状态（手动、ISO 160、1/125 秒；页面开着不按键，只改“测到的亮度”） | 依次 ●、▶、▶●、●◀、◀；门槛 ±1/4 档、±3/4 档 | `shots/v12_states.png` |
+| 其他快门 | 1/4000 过曝 ◀（不和快门数相撞）、8 秒欠曝 ▶；B 门不画；A 模式不画，页面与 XLAB 11 逐像素相同 | `shots/v12_states.png`、`shots/v12/39_info_A_auto.png` |
+| ISO | 同一亮度下 ISO 改成 1600 显示 ◀；自动 ISO 三个都不亮，3 秒内询问控制器 0 次；改回 160 恢复 | `shots/v12/35_*.png`、`38_*.png`、`41_*.png` |
+| 询问控制器的时机 | 手动 + 页面开着：3 秒 13–14 次；A 模式、页面关闭：0 次。开发版上：按住 ISO 键、进菜单时 0 次，回到页面后恢复 | `sim.log` 里的 `mcu command 33`（要 `M9_MCU_LOG=1`） |
+| 页面开着关机再开机 | 正常开机，INFO 页正常，指示恢复 | `shots/v12/51_info_after_power_cycle.png` |
+| 页面开着按快门（开发版） | 发给控制器的命令序列与 XLAB 11 相同；之后模拟器屏幕变黑、INFO 不再打开，XLAB 11 也一样（模拟器的限制） | — |
+| 九种语言（手动 + ISO 160） | INFO 页都有指示，固件行显示 XLAB 12 | `shots/v12_info_all.png`、`shots/v12_firmware_all.png`，原图在 `shots/v12/` |
+| 其余页面 | 与 XLAB 11 的截图逐张比较：108 张里 63 张完全相同，不同的 45 张是固件行 / 语言页 / 菜单末页（版本数字）、日期时间页（时钟；简体中文那张 XLAB 11 截的位置差一行）、INFO 页（这次手动 + ISO 160，XLAB 11 那次 A + 自动 ISO） | `shots/v11/` 对 `shots/v12/` |
+| 从 XLAB 12 刷回官方 1.216 | 升级完成，各分区与官方包一致，能进原厂菜单和原厂 INFO 页 | `shots/v12_rollback.png` |
+
+模拟器做不到的：回放和消息框盖在 INFO 页上的情形（没有照片，出不来）；控制器是假的，实机上控制器在手动模式、不半按快门时是否一直更新测光值，只能上相机看。
+模拟器状态：`emu/work/x1/flash.bin` 现在是刷回后的官方 1.216；XLAB 12 的闪存是 `flash_v12.bin`。
+
+## XLAB 11 的结果（2026-12-13，`output/m9_v1216_promax_xlab_v11.upd`，自动 ISO 显示点阵 Auto）
+
+| 检查 | 结果 | 证据 |
+| --- | --- | --- |
+| 从 v10 的闪存升级到 XLAB 11 | 相机自己的升级程序完成，闪存各分区与包一致 | `shots/v11/m9_v1216_promax_xlab_v11_*.png` |
+| INFO 页随 ISO 键变化 | 依次显示 160、Auto（点阵）、80、2500、Auto；俄文界面，固件原本给的是“Авто” | `shots/v11_iso_sequence.png` |
+| 九种语言（选着自动 ISO） | INFO 页都显示点阵 Auto，其余和 v10 一样；固件行显示 XLAB 11 | `shots/v11_info_all.png`、`shots/v11_firmware_all.png`，原图在 `shots/v11/` |
+| 其余页面 | 其余页面与 v10 的截图逐像素比较：108 张里 63 张完全相同，不同的 45 张是固件行 / 语言页 / 菜单末页（版本文字的一个数字）、日期时间页（时钟）、INFO 页（只有 ISO 那一行）；俄文有一张截图第一遍没截到弹窗，重走后与 v10 相同 | `shots/v10/` 对 `shots/v11/` |
+| 极端数值 | 测试值写成 Auto / 自动 / Авто 都显示点阵 Auto；低电量、没插卡、剩余大于总量、长镜头名照常 | `shots/v11_edge_cases.png` |
+| 从 XLAB 11 刷回官方 1.216 | 升级完成，各分区与官方包一致，能开机进原厂菜单和原厂 INFO 页 | `shots/v11_rollback.png` |
+
+## v10 的结果（2026-12-13，`output/m9_v1216_promax_xlab_v10.upd`，INFO 页四行点阵版式）
+
+| 检查 | 结果 | 证据 |
+| --- | --- | --- |
+| 从 v8 的闪存升级到 v10 | 相机自己的升级程序完成，闪存各分区与包一致 | `shots/v10/m9_v1216_promax_xlab_v10_*.png` |
+| 九种语言 | INFO 页版式一致、无截断；简体 / 繁体标题是“快门”“剩余张数”；固件行显示 XLAB 10 | `shots/v10_info_all.png`、`shots/v10_firmware_all.png`，原图在 `shots/v10/` |
+| 其余页面 | 其余页面与 v8 的截图逐像素比较：108 张里 63 张完全相同，不同的 45 张是固件行 / 语言页 / 菜单末页（版本文字）、日期时间页（时钟）、INFO 页（繁体有两张菜单页第一遍走位差了一行，重走后与 v8 相同） | `shots/v8/` 对 `shots/v10/` |
+| 极端数值 | 电量 15%（红）/ 0% / 100%；卡快满（红）、没插卡（`---`）、剩余大于总量（条画满）；1/4000、8s、1.5s、Bulb；ISO 80 / 2500 / 自动；长镜头名改用系统字体 | `shots/v10_edge_cases.png` |
+| 从 v10 刷回官方 1.216 | 升级完成，各分区与官方包一致，能开机进原厂菜单和原厂 INFO 页 | `shots/v10_rollback.png` |
+
+“极端数值”用的是模拟器专用的测试版本（`m9_info_dots.code("4", test=…)`，不经过升级，门禁拒绝）。设计过程的截图在 `shots/v10_dev/` 和
+`shots/v10_designs*.png`（含曝光指示的示意图，那不是 v10 的功能）。模拟器给不了的：回放和回放时按 INFO、有编码的镜头名、电量和卡容量的真实变化。
+
+## v9 的结果（2026-12-13，`output/m9_v1216_promax_xlab_v9.upd`，INFO 页格子版式）
+
+| 检查 | 结果 | 证据 |
+| --- | --- | --- |
+| 从 v8 的闪存升级到 v9 | 相机自己的升级程序完成，闪存各分区与包一致 | `shots/v9/m9_v1216_promax_xlab_v9_*.png` |
+| INFO 页随 ISO 键变化 | 按住 ISO 键改设置，松开后 INFO 页重画，依次显示 ISO 160、200、400、250、自动 | `shots/v9_iso_sequence.png` |
+| 九种语言 | 版式一致、无截断；“自动”和没编码镜头的文字各语言有译文；德法意西俄只显示张数（单位词条本来是空白）；固件行显示 XLAB v9 | `shots/v9_info_all.png`、`shots/v9_firmware_all.png`，原图在 `shots/v9/` |
+| 其余页面 | 与 v8 的截图逐像素比较：108 张里 63 张完全相同，不同的 45 张是固件行 / 语言页 / 菜单末页（版本数字）、日期时间页（时钟）、INFO 页 | `shots/v8/` 对 `shots/v9/` |
+| 极端数值 | 电量 55% / 15%（红）/ 0%；卡半满、快满（红）、剩余大于总量（按总量显示）、没插卡（`---`）；47 字节的镜头名折成三行 | `shots/v9_edge_cases.png` |
+| 从 v9 刷回官方 1.216 | 升级完成，各分区与官方包一致，能开机进原厂菜单和原厂 INFO 页 | `shots/v9_rollback.png` |
+
+“极端数值”那一行用的是**模拟器专用的测试版本**：`scripts/m9_info_grid.py` 的 `code(test=…)` 把电量、卡容量、张数、镜头名换成固定值，用 `emu/mkflash.py` 直接生成闪存启动（不经过升级）。这种版本过不了门禁，也不会写卡；其中三张截图来自最后两处小改动（单位为空白时不追加、镜头文字经翻译函数）之前的代码，版式相同。正式的 v9 用的是真实数据。
+
+模拟器给不了的：回放和回放时按 INFO、有编码的镜头名、电量和卡容量的真实变化。
+
+看图时注意到、但不是 v7 引入的：繁体界面“白平衡偏移”的值是简体“关闭”；法 / 意 / 西 / 俄个别原厂长标签折成两行。
+
+`shots/explore/`、`shots/exp/` 是搭建和试验阶段的截图（含已作废的 v2 和试验包），只作过程记录。
+`third_party/leica-m9-lijianle/emu/work/x1/` 现在是官方 1.216 的闪存（2026-12-13 从 XLAB 11 刷回）；`flash_v7.bin` … `flash_v11.bin` 是各版本的闪存备份，`nvram_before_v11.bin` 是 XLAB 11 测试前的设置；`nvram_before_v10.bin` 是 v10 测试前的设置；`nvram_before_v8.bin` / `nvram_before_v9.bin` 是测试前的设置。`emu/work/g1/` 是 INFO 页测试版本用的另一份状态。

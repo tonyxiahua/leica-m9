@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Copy the publishable part of the lab into the `xlab/` directory of a checkout of the fork.
+
+    python3 scripts/m9_publish_repo.py REPO_DIR        # e.g. repo/leica-m9
+Copies scripts, text data, safety policy, tests, docs and the screenshot sheets; nothing derived from
+Leica's firmware files (no .upd, no extracted parts, no key), no photos, no card logs. Absolute paths of
+this machine are rewritten to paths relative to xlab/, and the run stops if any is left.
+It does not commit or push.
+"""
+import shutil
+import sys
+from pathlib import Path
+
+LAB = Path(__file__).resolve().parent.parent
+HOME = str(Path.home())
+REWRITE = [                                       # longest first
+    (f"{HOME}/Downloads/m9_firmware_lab/", ""),
+    (f"{HOME}/Downloads/m9_firmware_lab", "."),
+    (f"{HOME}/Downloads/m9-1_216.upd", "firmware/m9-1_216.upd"),
+]
+SCRIPTS = """m9_gate m9_acceptance_test m9_lut_sim m9_trans_tool m9_card_prep m9_build_l2 m9_unpack m9_repack
+m9_verify_upd m9_film_looks m9_film_reference m9_promax_l10n m9_info_i18n m9_info_iso m9_info_grid m9_info_dots
+m9_info_meter m9_emu_drive m9_emu_langs m9_emu_update m9_emu_sheet m9_emu_objcopy m9_publish_repo""".split()
+FILES = [f"scripts/{n}.py" for n in SCRIPTS] + [
+    "scripts/m9_bfdis.c", "scripts/m9_m16dis.c",
+    "l10n/promax_l10n.json", "l10n/README.md",
+    "safety/m9_safety_policy.json", "safety/README.md",
+    "tests/test_safety_gate.py",
+    "film_looks/looks.json", "film_looks/README.md", "film_reference/SPEKTRAFILM_LICENSE.txt",
+    "emu_lab/README.md", "emu_lab/m9hle_mcu_info.patch",
+]
+TEXT = {".py", ".c", ".json", ".md", ".txt", ".patch"}
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print(__doc__)
+        return 2
+    repo = Path(sys.argv[1]).resolve()
+    if not (repo / ".git").exists() or not (repo / "tools" / "bfasm.py").exists():
+        print(f"{repo} is not a checkout of the Pro Max repository")
+        return 1
+    out = repo / "xlab"
+    files = [LAB / f for f in FILES] + sorted((LAB / "emu_lab" / "shots").glob("*.png"))
+    left, n = [], 0
+    for src in files:
+        dst = out / src.relative_to(LAB)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if src.suffix in TEXT:
+            s = src.read_text(encoding="utf-8")
+            for a, b in REWRITE:
+                s = s.replace(a, b)
+            if HOME in s or "/" + "Users/" in s or Path.home().name in s:
+                left.append(str(src.relative_to(LAB)))
+            dst.write_text(s, encoding="utf-8")
+        else:
+            shutil.copyfile(src, dst)
+        n += 1
+    print(f"{n} files -> {out}")
+    if left:
+        print("paths or names of this machine are still in:", ", ".join(left))
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

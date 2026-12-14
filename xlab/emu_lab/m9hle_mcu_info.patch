@@ -1,0 +1,24 @@
+diff --git a/emu/m9hle.c b/emu/m9hle.c
+index e126b1c..0c72751 100644
+--- a/emu/m9hle.c
++++ b/emu/m9hle.c
+@@ -911,7 +911,19 @@ m9_mcu_command (void)
+     }
+   else if (id == 0x33)
+     {
++      /* lab addition (m9_firmware_lab): M9_MCU_INFO names a text file with the 27 data bytes in hex,
++         read again at every request, so a test can change what the meter "measures" while running */
++      const char *p = getenv ("M9_MCU_INFO");
++      FILE *f = p ? fopen (p, "r") : NULL;
+       memset (m9_mcu.resp + 2, 0, 27);
++      if (f)
++        {
++          unsigned v;
++          int i = 0;
++          while (i < 27 && fscanf (f, "%2x", &v) == 1)
++            m9_mcu.resp[2 + i++] = v;
++          fclose (f);
++        }
+       m9_mcu.resp_len = 29;
+     }
+   else if (id == 0x06)

@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Multi-language text + film-look labels on top of the registered Pro Max base.
+
+    python3 scripts/m9_promax_l10n.py report                 # what changes, per language, with widths
+    python3 scripts/m9_promax_l10n.py build output/NAME.upd  # TRANS + film LUTS into the base, through the gate
+
+Only two leaves differ from the base: GUI/TRANS (text) and LUTS/PROCESS/LUTS (film looks).
+The text data lives in l10n/promax_l10n.json: {"<lang>.qm": {"<English key>": "<translation>"}}.
+A key that the language already has is replaced; a key it lacks is added (the gate only accepts added
+keys that some other language of the base already translates, i.e. strings BF547 really looks up).
+
+The PWAD re-packing follows tools/m9fw.py of LiJianle/leica-m9 (MIT): directory at offset 12,
+blobs 4-byte aligned in directory order. Re-packing the unchanged base reproduces it byte for byte.
+"""
+from __future__ import annotations
+
+import json
+import struct
+import sys
+from pathlib import Path
+
+LAB = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(LAB / "scripts"))
+import m9_film_looks as fl  # noqa: E402
+import m9_gate as g  # noqa: E402
+import m9_trans_tool as tt  # noqa: E402
+
+DATA = LAB / "l10n" / "promax_l10n.json"
+
+
+# ------------------------------------------------------------------ PWAD
+def parse_wad(buf: bytes):
+    if buf[:4] != b"PWAD":
+        return None
+    n, diroff = struct.unpack_from("<II", buf, 4)
+    if n > 10000 or diroff + 16 * n > len(buf):
+        return None
+    out = []
+    for i in range(n):
+        off, size, raw = struct.unpack_from("<II8s", buf, diroff + 16 * i)
+        blob = bytes(buf[off: off + size])
+        sub = parse_wad(blob) if size >= 12 else None
+        out.append({"raw": raw, "name": raw.split(b"\0")[0].decode("latin1"), "data": None if sub else blob, "children": sub})
+    return out
+
+
+def build_wad(children) -> bytes:
+    n = len(children)
+    head = bytearray(b"PWAD" + struct.pack("<II", n, 12) + b"\0" * (16 * n))
+    body = bytearray()
+    cur = 12 + 16 * n
+    for i, ch in enumerate(children):
+        blob = build_wad(ch["children"]) if ch["children"] is not None else ch["data"]
+        pad = (-cur) % 4
+        body += b"\0" * pad
+        cur += pad
+        struct.pack_into("<II8s", head, 12 + 16 * i, cur, len(blob), ch["raw"])
+        body += blob
+        cur += len(blob)
+    return bytes(head + body)
+
+
+def set_leaf(tree, path: str, data: bytes) -> None:
+    parts = path.split("/")
+    nodes = tree
+    for k, name in enumerate(parts):
+        hit = [nd for nd in nodes if nd["name"] == name]
+        if len(hit) != 1:
+            raise KeyError(path)
+        if k == len(parts) - 1:
+            if hit[0]["children"] is not None:
+                raise KeyError(f"{path} is a directory")
+            hit[0]["data"] = data
+        else:
+            nodes = hit[0]["children"]
+
+
+# ------------------------------------------------------------------ TRANS
+def apply_text(trans: bytes, data: dict) -> tuple[bytes, list[dict]]:
+    parsed = tt.parse_trans(trans)
+    log = []
+    names = {l["name"] for l in parsed["languages"] if not l.get("empty")}
+    for name in data:
+        if name not in names:
+            raise SystemExit(f"unknown language table {name}")
+    for lang in parsed["languages"]:
+        if lang.get("empty") or lang["name"] not in data:
+            continue
+        have: dict[str, list] = {}
+        for p in lang["pairs"]:
+            have.setdefault(p["src"], []).append(p)  # the stock tables hold some keys twice
+        for src, new in data[lang["name"]].items():
+            if src in have:
+                for p in have[src]:
+                    if p["dst"] != new:
+                        log.append({"lang": lang["name"], "key": src, "old": p["dst"], "new": new, "kind": "replace"})
+                        p["dst"], p["dst_hex"] = new, new.encode("utf-8").hex()
+            else:
+                log.append({"lang": lang["name"], "key": src, "old": None, "new": new, "kind": "add"})
+                lang["pairs"].append({"src": src, "dst": new, "src_hex": src.encode("utf-8").hex(),
+                                      "dst_hex": new.encode("utf-8").hex()})
+        # BF547 does a binary search: keys in descending byte order
+        lang["pairs"].sort(key=lambda p: bytes.fromhex(p["src_hex"]), reverse=True)
+        lang["count"] = len(lang["pairs"])
+    return tt.build_trans(parsed, target_size=None), log
+
+
+def load_inputs():
+    _g, _pol, st, base = fl.stock_luts()
+    data = json.load(open(DATA, encoding="utf-8"))
+    extra = {k: data[k] for k in ("_bf547_text", "_bf547_info_i18n", "_bf547_info_iso", "_bf547_info_grid", "_bf547_info_dots")
+             if k in data}
+    data = {k: v for k, v in data.items() if not k.startswith("_")}
+    data.update(extra)
+    return st, base, data
+
+
+def patch_text_slots(bf547: bytes, slots: dict) -> bytes:
+    """Replace fixed-size text slots in the main program (address = file offset + 0x20000). The
+    slot must hold the expected old text followed only by NULs; the new text is NUL padded."""
+    out = bytearray(bf547)
+    for addr, s in slots.items():
+        o, size = int(addr, 16) - 0x20000, int(s["size"])
+        old, new = s["old"].encode("ascii"), s["new"].encode("ascii")
+        if out[o:o + size] != old.ljust(size, b"\0"):
+            raise SystemExit(f"BF547 {addr}: slot does not hold {s['old']!r}")
+        if len(new) >= size:
+            raise SystemExit(f"BF547 {addr}: {s['new']!r} does not fit {size - 1} characters")
+        out[o:o + size] = new.ljust(size, b"\0")
+    return bytes(out)
+
+
+def make(st, base, data):
+    data = dict(data)
+    slots = data.pop("_bf547_text", {})
+    info_i18n = data.pop("_bf547_info_i18n", False)
+    info_iso = data.pop("_bf547_info_iso", False)
+    info_grid = data.pop("_bf547_info_grid", False)
+    info_dots = data.pop("_bf547_info_dots", "")          # layout variant of m9_info_dots ("4"), "" = not applied
+    trans, log = apply_text(base.leaf("GUI/TRANS"), data)
+    looks = json.load(open(fl.OUT / "looks.json", encoding="utf-8"))
+    luts = fl.apply_looks(base.leaf("LUTS/PROCESS/LUTS"), looks)
+    tree = parse_wad(base.dec)
+    if build_wad(tree) != base.dec:
+        raise SystemExit("re-packing the unchanged base does not reproduce it; refusing to build")
+    set_leaf(tree, "GUI/TRANS", trans)
+    set_leaf(tree, "LUTS/PROCESS/LUTS", luts)
+    if slots or info_i18n:
+        bf = patch_text_slots(base.leaf("BF547"), slots)
+        if info_i18n:
+            import m9_info_i18n
+            bf = m9_info_i18n.apply(bf)
+        if info_iso:
+            if not info_i18n:
+                raise SystemExit("_bf547_info_iso needs _bf547_info_i18n")
+            import m9_info_iso
+            bf = m9_info_iso.apply(bf)
+        if info_grid:
+            if not info_iso:
+                raise SystemExit("_bf547_info_grid needs _bf547_info_iso")
+            import m9_info_grid
+            bf = m9_info_grid.apply(bf)
+        if info_dots:
+            if not info_iso or info_grid:
+                raise SystemExit("_bf547_info_dots needs _bf547_info_iso and excludes _bf547_info_grid")
+            import m9_info_dots
+            bf = m9_info_dots.apply(bf, str(info_dots))
+        set_leaf(tree, "BF547", bf)
+    return build_wad(tree), trans, log
+
+
+def report() -> int:
+    st, base, data = load_inputs()
+    _dec, trans, log = make(st, base, data)
+    f1 = g._font_map(base.leaf("GUI/FONT1"))
+    width = lambda s: max(sum(f1.get(ord(c), 0) for c in line) for line in s.split("\n"))
+    old = len(base.leaf("GUI/TRANS"))
+    print(f"TRANS {old} -> {len(trans)} bytes (+{len(trans) - old})")
+    for name in sorted({e["lang"] for e in log}):
+        rows = [e for e in log if e["lang"] == name]
+        print(f"\n{name}: {sum(e['kind'] == 'replace' for e in rows)} replaced, {sum(e['kind'] == 'add' for e in rows)} added")
+        for e in rows:
+            print(f"  {e['kind'][0]} {width(e['new']):4d}px {e['key']!r} : {e['old']!r} -> {e['new']!r}")
+    return 0
+
+
+def build(out: Path) -> int:
+    st, base, data = load_inputs()
+    dec, _trans, log = make(st, base, data)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(g.seal_upd(dec, st.key))
+    r = g.run_gate(out, legacy=True)
+    g.write_receipt(r)
+    g.print_report(r)
+    print(f"text entries: {len(log)} ({sum(e['kind'] == 'add' for e in log)} added)")
+    if r["verdict"] != "PASS":
+        out.unlink()
+        print("门禁未通过，已删除输出文件")
+        return 1
+    return 0
+
+
+def main() -> int:
+    if len(sys.argv) >= 2 and sys.argv[1] == "report":
+        return report()
+    if len(sys.argv) == 3 and sys.argv[1] == "build":
+        return build(Path(sys.argv[2]))
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

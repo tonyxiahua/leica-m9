@@ -1,0 +1,12 @@
+# Leica's firmware and everything made from it stays out of the repository (see ../.gitignore)
+/firmware
+/extracted
+/bases
+/output
+/sd_ready
+/third_party
+safety/receipts/
+safety/flash_log.jsonl
+emu_lab/bin/
+emu_lab/shots/*/
+__pycache__/
