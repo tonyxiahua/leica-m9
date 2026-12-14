@@ -108,7 +108,8 @@ def apply_text(trans: bytes, data: dict) -> tuple[bytes, list[dict]]:
 def load_inputs():
     _g, _pol, st, base = fl.stock_luts()
     data = json.load(open(DATA, encoding="utf-8"))
-    extra = {k: data[k] for k in ("_bf547_text", "_bf547_info_i18n", "_bf547_info_iso", "_bf547_info_grid", "_bf547_info_dots")
+    extra = {k: data[k] for k in ("_bf547_text", "_bf547_info_i18n", "_bf547_info_iso", "_bf547_info_grid", "_bf547_info_dots",
+                                   "_bf547_menu_order")
              if k in data}
     data = {k: v for k, v in data.items() if not k.startswith("_")}
     data.update(extra)
@@ -137,6 +138,7 @@ def make(st, base, data):
     info_iso = data.pop("_bf547_info_iso", False)
     info_grid = data.pop("_bf547_info_grid", False)
     info_dots = data.pop("_bf547_info_dots", "")          # layout variant of m9_info_dots ("4"), "" = not applied
+    menu_order = data.pop("_bf547_menu_order", False)     # main menu in five groups (m9_menu_order)
     trans, log = apply_text(base.leaf("GUI/TRANS"), data)
     looks = json.load(open(fl.OUT / "looks.json", encoding="utf-8"))
     luts = fl.apply_looks(base.leaf("LUTS/PROCESS/LUTS"), looks)
@@ -165,6 +167,9 @@ def make(st, base, data):
                 raise SystemExit("_bf547_info_dots needs _bf547_info_iso and excludes _bf547_info_grid")
             import m9_info_dots
             bf = m9_info_dots.apply(bf, str(info_dots))
+        if menu_order:
+            import m9_menu_order
+            bf = m9_menu_order.apply(bf)
         set_leaf(tree, "BF547", bf)
     return build_wad(tree), trans, log
 

@@ -5,7 +5,8 @@ Start state: main menu open (cursor anywhere), interface language given by --lan
     python3 scripts/m9_emu_langs.py --port 8771 --lang zh_s --out emu_lab/shots/langs de fr ...
 Every cursor move is checked on the screen (see Walker.step); the walk stops instead of pressing on
 when the screen is not what it expects.
-Menu layout is that of the Pro Max base (33 items; Contrast 7, Language 24, Pixel mapping 32).
+Menu layout: --layout promax is the order of the Pro Max base (33 items; Contrast 7, Language 24, Pixel
+mapping 32, up to XLAB 12), --layout groups the five groups of m9_menu_order.py (XLAB 13 on).
 """
 import argparse
 import time
@@ -16,6 +17,11 @@ N = 33
 ROWS = 7
 LANGS = ["en", "de", "fr", "it", "es", "jp", "zh", "zh_s", "ru"]
 CONTRAST, LANGUAGE, PIXMAP = 7, 24, 32
+SATURATION, FIRMWARE, PAGES = 6, 27, (0, 14, 21)            # rows of the Pro Max order
+LAYOUTS = {     # row of: contrast, language, pixel mapping, saturation, firmware; rows to photograph
+    "promax": (7, 24, 32, 6, 27, (0, 14, 21)),
+    "groups": (1, 26, 30, 0, 32, (0, 14, 21)),
+}
 
 
 class Walker(Emu):
@@ -132,7 +138,7 @@ class Walker(Emu):
     def walk(self, lang):
         s = lambda name: self.shot(f"{lang}_{name}")
         s("1_language")
-        self.goto(27); s("2_firmware")     # Firmware row (page 21..27 ends on it)
+        self.goto(FIRMWARE); s("2_firmware")
         self.goto(PIXMAP)
         s("2_end")
         self.k("set")
@@ -151,13 +157,13 @@ class Walker(Emu):
         s("5_contrast_popup")
         self.k("set")
         time.sleep(0.6)
-        self.goto(6)                       # saturation popup
+        self.goto(SATURATION)              # saturation popup
         self.k("set"); time.sleep(0.8)
         s("6_saturation_popup")
         self.k("set"); time.sleep(0.6)
-        self.goto(0); s("7_page0")
-        self.goto(14); s("8_page14")
-        self.goto(21); s("9_page21")
+        self.goto(PAGES[0]); s("7_page0")
+        self.goto(PAGES[1]); s("8_page14")
+        self.goto(PAGES[2]); s("9_page21")
         self.k("menu")                     # close the menu
         time.sleep(1.0)
         self.k("info"); time.sleep(1.5)
@@ -179,8 +185,11 @@ def main():
     ap.add_argument("--port", type=int, default=8771)
     ap.add_argument("--out", default="emu_lab/shots/langs")
     ap.add_argument("--lang", required=True)
+    ap.add_argument("--layout", choices=sorted(LAYOUTS), default="promax")
     ap.add_argument("langs", nargs="+")
     a = ap.parse_args()
+    global CONTRAST, LANGUAGE, PIXMAP, SATURATION, FIRMWARE, PAGES
+    CONTRAST, LANGUAGE, PIXMAP, SATURATION, FIRMWARE, PAGES = LAYOUTS[a.layout]
     w = Walker(a.port, a.out)
     now = a.lang
     w.sync()

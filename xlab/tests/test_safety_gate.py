@@ -685,6 +685,65 @@ class GateBase(unittest.TestCase):
         r = gate(self.mvariant("pm_meter_v11", v11_still))
         self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
 
+    def test_menu_order(self):
+        """XLAB 13: the main menu in five groups is a registered re-ordering of whole table entries"""
+        import struct as _s
+        import m9_info_i18n as ii
+        import m9_info_iso as iso
+        import m9_info_dots as dots
+        import m9_menu_order as mo
+        b0 = self.base.leaf("BF547")
+        ps = mo.patches(b0)
+        reg = {s["name"]: s for s in POLICY["bases"][0]["bf547_patch_sets"]}["主菜单分组重排"]
+        self.assertEqual([(int(p["addr"], 16), p["old"], p["new"]) for p in reg["patches"]],
+                         [(p["addr"], p["old"].hex(), p["new"].hex()) for p in ps])
+        old, new = ps[0]["old"], ps[0]["new"]
+        recs = lambda t: [t[i:i + mo.REC] for i in range(0, len(t), mo.REC)]
+        self.assertEqual(len(new), mo.N * mo.REC)
+        self.assertEqual(sorted(recs(old)), sorted(recs(new)))          # the same entries, nothing altered
+        self.assertEqual(len(set(recs(old))), mo.N)                     # and no two alike, so the order is well defined
+        o = mo.TABLE - 0x20000
+        self.assertEqual(b0[o + len(old):o + len(old) + 32], bytes(8) + _s.pack("<I", 1) + bytes(20))   # the terminator
+        ne = mo.entries(b0, new)
+        ids = [f[1] for _k, _r, f in ne]
+        for sid in mo.BY_ID:                                            # what Leica's loops look for: among the first 31
+            self.assertTrue(all(i < mo.LOOKED_AT for i, x in enumerate(ids) if x == sid), hex(sid))
+            self.assertIn(sid, ids)
+        self.assertEqual(ids.index(0x1021), 30)                         # format card: the last one they reach
+        opts = [f[5] for _k, _r, f in ne]
+        self.assertEqual([opts.index(x) for x in mo.BY_OPTIONS], [10, 11])
+        vis = mo.visible(ne)
+        self.assertEqual(len(vis), 33)
+        self.assertEqual(sorted(vis), sorted(mo.visible(mo.entries(b0))))
+        self.assertEqual(vis[:7], ["Color saturation", "Contrast", "Sharpening", "WB shift", "AWB fine-tune",
+                                   "Tone detail", "High ISO NR"])
+        self.assertEqual(vis[28:], ["Format SD card", "Sensor cleaning", "Pixel mapping", "Reset", "Firmware"])
+        pos = mo.positions(b0)
+        self.assertEqual((pos["Contrast"], pos["Language"], pos["Pixel mapping"], pos["Firmware"]), (1, 26, 30, 32))
+        def full(bf):
+            bf[:] = mo.apply(dots.apply(iso.apply(ii.apply(bytes(bf))), "4m"))
+        r = gate(self.mvariant("pm_menu", full))
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+        self.assertEqual(r["level"], "L3")
+        def menu_only(bf):                  # independent of the INFO page sets
+            bf[:] = mo.apply(bytes(bf))
+        r = gate(self.mvariant("pm_menu_only", menu_only))
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+        def other_order(bf):                # another permutation is not the registered one
+            menu_only(bf); a, b = o + 3 * mo.REC, o + 4 * mo.REC
+            bf[a:a + mo.REC], bf[b:b + mo.REC] = bytes(bf[b:b + mo.REC]), bytes(bf[a:a + mo.REC])
+        self.assertIn("G5", failed(gate(self.mvariant("pm_menu_other", other_order))))
+        def one_byte(bf):                   # an entry altered (the visibility mask of one item)
+            menu_only(bf); bf[o + 5 * mo.REC + 12] ^= 4
+        self.assertIn("G5", failed(gate(self.mvariant("pm_menu_byte", one_byte))))
+        def half(bf):                       # only the first group moved
+            new_b = bytearray(bytes(bf)[o:o + len(old)]); new_b[:8 * mo.REC] = new[:8 * mo.REC]
+            bf[o:o + len(old)] = new_b
+        self.assertIn("G5", failed(gate(self.mvariant("pm_menu_half", half))))
+        def terminator(bf):                 # the end of the table touched
+            menu_only(bf); bf[o + len(old) + 8] = 0
+        self.assertIn("G5", failed(gate(self.mvariant("pm_menu_end", terminator))))
+
     def test_wb_shift_only_in_chinese_tables(self):
         r = gate(self.mvariant("pm_wbshift", None, {"de.qm": {"WB shift": "WB-Verschiebung"}}))
         self.assertIn("G5", failed(r))

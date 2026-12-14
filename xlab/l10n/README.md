@@ -8,6 +8,7 @@
 - `"_bf547_info_i18n": true`：应用 [../scripts/m9_info_i18n.py](../scripts/m9_info_i18n.py) 的补丁，让 INFO 页的卡片标题跟随语言。
 - `"_bf547_info_iso": true`（v8 起）：再应用 [../scripts/m9_info_iso.py](../scripts/m9_info_iso.py) 的补丁，INFO 页左下卡片显示 ISO。
 - `"_bf547_info_dots"`（需要前两项）：INFO 页四行点阵版式。`"4"` 是 v10，`"4a"` 是 XLAB 11（多了点阵 Auto），`"4m"` 是 XLAB 12（再多了手动曝光时的曝光指示，连同 [../scripts/m9_info_meter.py](../scripts/m9_info_meter.py) 的两段代码），见下面三节。现在的数据文件是 `"4m"`。
+- `"_bf547_menu_order": true`（XLAB 13 起）：应用 [../scripts/m9_menu_order.py](../scripts/m9_menu_order.py)，主菜单分成五组（只调换表里各项的先后）。和 INFO 页的几项互不相干。
 - `"_bf547_info_grid": true`（v9，需要前两项；v10 起数据文件里已换成上面那一项）：再应用 [../scripts/m9_info_grid.py](../scripts/m9_info_grid.py) 的补丁，INFO 页改成格子版式。
 
 ```
@@ -46,6 +47,17 @@ python3 scripts/m9_info_iso.py                           # 列出 ISO 卡片补�
 - 词库：去掉 `Card`（SD 卡）这一条，新增 `Auto `（带一个尾随空格；原厂已有的 `Auto` 在德 / 西 / 俄语里的译文太长，放不进卡片）。`ISO` 不进词库，各语言都显示 ISO。词库仍是 365 条。
 - 菜单“固件”一行显示 `XLAB v8`。
 - 显示的是 **ISO 设置**。自动 ISO 时相机在拍摄那一刻才决定实际 ISO，INFO 页拿不到，所以只显示“自动”。
+
+## XLAB 13：主菜单分成五组（2026-12-14，在 XLAB 12 之上；未写卡）
+
+产物 `output/m9_v1216_promax_xlab_v13.upd`（SHA-256 `2370315e8a6436352fcc6c39cfeb9f21d50b7ebcd0bd8f10b439148b13135bfe`），门禁 PASS · L3。相对 XLAB 12 只有两处不同：主菜单 33 行的先后（[../scripts/m9_menu_order.py](../scripts/m9_menu_order.py)，开关 `"_bf547_menu_order": true`），以及版本文字 `XLAB 13`。文字、功能、INFO 页都没有动。
+
+新顺序：① 画质：饱和度、反差 · 胶片、锐度、白平衡偏移、自动白平衡细调、暗部高光细节、高感降噪；② 拍摄：自动 ISO、曝光补偿方式、包围曝光设置、自拍定时、快门过片、闪光同步、慢速闪光同步；③ 镜头、文件与显示：镜头检测、DNG 压缩、色彩空间、文件夹管理、自动回放、直方图、屏幕亮度；④ 相机设置：保存当前预设、自动关机、提示音、日期、时间、语言、USB 连接；⑤ 存储卡与维护：格式化 SD 卡、传感器清洁、坏点屏蔽、恢复出厂、固件。菜单一行一行滚、每屏 7 行，所以“组”是连着的七行。
+
+- 改的只是主菜单表 0x2aec8 里各项的先后：35 项（M9 上显示 33 行）每项 32 字节原样搬动，结束项和表的地址不动，1120 字节里 254 字节不同。`python3 scripts/m9_menu_order.py` 打印新旧顺序。
+- 原厂有三段代码按设置编号或选项表地址找行、只看前 31 项，所以这些行必须排在前 31 项内；脚本生成时会检查，测试也会检查。
+- 模拟器验证见 [../emu_lab/README.md](../emu_lab/README.md) 的“XLAB 13 的结果”。实机未验证。
+- 要重新生成 XLAB 12：把 `promax_l10n.json` 里的 `"_bf547_menu_order"` 改成 `false`，版本文字改回 `XLAB 12`。
 
 ## XLAB 12：手动曝光时的曝光指示 ▶ ● ◀（2026-12-14，在 XLAB 11 之上；已刷进相机）
 

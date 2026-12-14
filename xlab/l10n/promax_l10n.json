@@ -380,12 +380,13 @@
   "_bf547_text": {
     "0xe9bc4": {
       "old": "1.216",
-      "new": "XLAB 12",
+      "new": "XLAB 13",
       "size": 8,
       "note": "菜单“固件”一行显示的版本文字（settings_format_fw_version 0x74280 读这里）。照片 EXIF / 厂商注记 / DNG / USB 里的 1.216 是另外四处，不改。"
     }
   },
   "_bf547_info_i18n": true,
   "_bf547_info_iso": true,
-  "_bf547_info_dots": "4m"
+  "_bf547_info_dots": "4m",
+  "_bf547_menu_order": true
 }
