@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """Multi-language text + film-look labels on top of the registered Pro Max base.
 
-    python3 scripts/m9_promax_l10n.py report                 # what changes, per language, with widths
-    python3 scripts/m9_promax_l10n.py build output/NAME.upd  # TRANS + film LUTS into the base, through the gate
+    python3 scripts/m9_promax_l10n.py report [DATA]                 # what changes, per language, with widths
+    python3 scripts/m9_promax_l10n.py build output/NAME.upd [DATA]  # into the base, through the gate
 
-Only two leaves differ from the base: GUI/TRANS (text) and LUTS/PROCESS/LUTS (film looks).
-The text data lives in l10n/promax_l10n.json: {"<lang>.qm": {"<English key>": "<translation>"}}.
+DATA defaults to l10n/promax_l10n.json (XLAB 13 and before, on Pro Max v1.0); XLAB 14 on uses
+l10n/promax12_l10n.json (Pro Max v1.2). "_base" in the data names the registered base (default: the first),
+"_film_looks": false leaves the colour data (LUTS/PROCESS/LUTS) as the base has it.
+Leaves that differ from the base: GUI/TRANS (text), LUTS/PROCESS/LUTS (film looks, if used), and BF547 at
+the places the "_bf547_*" entries name.
+The text data: {"<lang>.qm": {"<English key>": "<translation>"}}.
 A key that the language already has is replaced; a key it lacks is added (the gate only accepts added
 keys that some other language of the base already translates, i.e. strings BF547 really looks up).
 
@@ -105,11 +109,14 @@ def apply_text(trans: bytes, data: dict) -> tuple[bytes, list[dict]]:
     return tt.build_trans(parsed, target_size=None), log
 
 
-def load_inputs():
-    _g, _pol, st, base = fl.stock_luts()
-    data = json.load(open(DATA, encoding="utf-8"))
+def load_inputs(path: Path = DATA):
+    data = json.load(open(path, encoding="utf-8"))
+    _g, pol, st, base = fl.stock_luts()
+    bid = data.get("_base", pol["bases"][0]["id"])
+    base = g.Base(next(b for b in pol["bases"] if b["id"] == bid), st.key)
+    base.id = bid
     extra = {k: data[k] for k in ("_bf547_text", "_bf547_info_i18n", "_bf547_info_iso", "_bf547_info_grid", "_bf547_info_dots",
-                                   "_bf547_menu_order")
+                                   "_bf547_menu_order", "_film_looks")
              if k in data}
     data = {k: v for k, v in data.items() if not k.startswith("_")}
     data.update(extra)
@@ -132,6 +139,15 @@ def patch_text_slots(bf547: bytes, slots: dict) -> bytes:
 
 
 def make(st, base, data):
+    try:
+        return _make(st, base, data)
+    finally:
+        if getattr(base, "id", "") == "promax_v1.2":
+            import m9_base12
+            m9_base12.restore()
+
+
+def _make(st, base, data):
     data = dict(data)
     slots = data.pop("_bf547_text", {})
     info_i18n = data.pop("_bf547_info_i18n", False)
@@ -139,16 +155,24 @@ def make(st, base, data):
     info_grid = data.pop("_bf547_info_grid", False)
     info_dots = data.pop("_bf547_info_dots", "")          # layout variant of m9_info_dots ("4"), "" = not applied
     menu_order = data.pop("_bf547_menu_order", False)     # main menu in five groups (m9_menu_order)
+    film_looks = data.pop("_film_looks", True)
+    v12 = getattr(base, "id", "") == "promax_v1.2"
     trans, log = apply_text(base.leaf("GUI/TRANS"), data)
-    looks = json.load(open(fl.OUT / "looks.json", encoding="utf-8"))
-    luts = fl.apply_looks(base.leaf("LUTS/PROCESS/LUTS"), looks)
     tree = parse_wad(base.dec)
     if build_wad(tree) != base.dec:
         raise SystemExit("re-packing the unchanged base does not reproduce it; refusing to build")
     set_leaf(tree, "GUI/TRANS", trans)
-    set_leaf(tree, "LUTS/PROCESS/LUTS", luts)
+    if film_looks:
+        looks = json.load(open(fl.OUT / "looks.json", encoding="utf-8"))
+        set_leaf(tree, "LUTS/PROCESS/LUTS", fl.apply_looks(base.leaf("LUTS/PROCESS/LUTS"), looks))
     if slots or info_i18n:
         bf = patch_text_slots(base.leaf("BF547"), slots)
+        if v12:                                           # XLAB on Pro Max v1.2: its own INFO page off, new layout
+            import m9_base12
+            m9_base12.check(base.leaf("BF547"))
+            m9_base12.configure()
+            if info_i18n:
+                bf = m9_base12.apply_info_off(bf)
         if info_i18n:
             import m9_info_i18n
             bf = m9_info_i18n.apply(bf)
@@ -174,8 +198,8 @@ def make(st, base, data):
     return build_wad(tree), trans, log
 
 
-def report() -> int:
-    st, base, data = load_inputs()
+def report(path: Path = DATA) -> int:
+    st, base, data = load_inputs(path)
     _dec, trans, log = make(st, base, data)
     f1 = g._font_map(base.leaf("GUI/FONT1"))
     width = lambda s: max(sum(f1.get(ord(c), 0) for c in line) for line in s.split("\n"))
@@ -189,8 +213,8 @@ def report() -> int:
     return 0
 
 
-def build(out: Path) -> int:
-    st, base, data = load_inputs()
+def build(out: Path, path: Path = DATA) -> int:
+    st, base, data = load_inputs(path)
     dec, _trans, log = make(st, base, data)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(g.seal_upd(dec, st.key))
@@ -206,10 +230,10 @@ def build(out: Path) -> int:
 
 
 def main() -> int:
-    if len(sys.argv) >= 2 and sys.argv[1] == "report":
-        return report()
-    if len(sys.argv) == 3 and sys.argv[1] == "build":
-        return build(Path(sys.argv[2]))
+    if len(sys.argv) in (2, 3) and sys.argv[1] == "report":
+        return report(*(Path(a) for a in sys.argv[2:]))
+    if len(sys.argv) in (3, 4) and sys.argv[1] == "build":
+        return build(Path(sys.argv[2]), *(Path(a) for a in sys.argv[3:]))
     print(__doc__)
     return 2
 

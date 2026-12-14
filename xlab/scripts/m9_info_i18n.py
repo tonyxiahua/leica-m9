@@ -31,6 +31,7 @@ STRINGS = {
 # the CALL text that follows each title's address load, in the two draw routines
 SITES = [0x276FC, 0x2A498, 0x2771C, 0x2A4B8, 0x278BA, 0x2A80A, 0x278E0, 0x2A4D8, 0x2793C, 0x2A4FE, 0x27990, 0x2A524]
 KEYS = [k for _zh, k in STRINGS.values()]
+STUB_AND_SITES = True   # False on Pro Max v1.2 (m9_base12): its tt_text 0x50ff8 is the stub; the sites are dead or replaced
 
 
 def pcrel24(op: int, pc: int, target: int) -> bytes:
@@ -61,6 +62,8 @@ def patches(base_bf547: bytes) -> list[dict]:
         assert img[addr - B:addr - B + len(old)] == old, f"{addr:#x}: not {zh!r}"
         assert len(key) < len(old), f"{key!r} does not fit the slot of {zh!r}"
         out.append({"addr": addr, "old": old, "new": key.encode().ljust(len(old), b"\0"), "what": f"{zh!r} -> key {key!r}"})
+    if not STUB_AND_SITES:
+        return sorted(out, key=lambda p: p["addr"])
     stub = (struct.pack("<HH", 0xE800, 0x10 >> 2) + pcrel24(0xE300, STUB + 4, TR)
             + struct.pack("<HH", 0xE801, 0) + pcrel24(0xE200, STUB + 12, TEXT_FN))
     assert call_target(stub, B + 4) == TR - STUB + B  # decodes back (relative check)

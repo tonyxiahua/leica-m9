@@ -6,7 +6,8 @@ Start state: main menu open (cursor anywhere), interface language given by --lan
 Every cursor move is checked on the screen (see Walker.step); the walk stops instead of pressing on
 when the screen is not what it expects.
 Menu layout: --layout promax is the order of the Pro Max base (33 items; Contrast 7, Language 24, Pixel
-mapping 32, up to XLAB 12), --layout groups the five groups of m9_menu_order.py (XLAB 13 on).
+mapping 32, up to XLAB 12), --layout groups the five groups of m9_menu_order.py (XLAB 13), --layout groups12
+the groups on Pro Max v1.2 (XLAB 14 on: 34 items, JPEG quality+ added, card / care before camera settings).
 """
 import argparse
 import time
@@ -18,9 +19,10 @@ ROWS = 7
 LANGS = ["en", "de", "fr", "it", "es", "jp", "zh", "zh_s", "ru"]
 CONTRAST, LANGUAGE, PIXMAP = 7, 24, 32
 SATURATION, FIRMWARE, PAGES = 6, 27, (0, 14, 21)            # rows of the Pro Max order
-LAYOUTS = {     # row of: contrast, language, pixel mapping, saturation, firmware; rows to photograph
-    "promax": (7, 24, 32, 6, 27, (0, 14, 21)),
-    "groups": (1, 26, 30, 0, 32, (0, 14, 21)),
+LAYOUTS = {     # row of: contrast, language, pixel mapping, saturation, firmware; rows to photograph; items
+    "promax": (7, 24, 32, 6, 27, (0, 14, 21), 33),
+    "groups": (1, 26, 30, 0, 32, (0, 14, 21), 33),
+    "groups12": (1, 32, 24, 0, 26, (0, 14, 27), 34),
 }
 
 
@@ -188,8 +190,8 @@ def main():
     ap.add_argument("--layout", choices=sorted(LAYOUTS), default="promax")
     ap.add_argument("langs", nargs="+")
     a = ap.parse_args()
-    global CONTRAST, LANGUAGE, PIXMAP, SATURATION, FIRMWARE, PAGES
-    CONTRAST, LANGUAGE, PIXMAP, SATURATION, FIRMWARE, PAGES = LAYOUTS[a.layout]
+    global CONTRAST, LANGUAGE, PIXMAP, SATURATION, FIRMWARE, PAGES, N
+    CONTRAST, LANGUAGE, PIXMAP, SATURATION, FIRMWARE, PAGES, N = LAYOUTS[a.layout]
     w = Walker(a.port, a.out)
     now = a.lang
     w.sync()

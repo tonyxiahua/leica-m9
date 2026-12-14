@@ -53,6 +53,7 @@ from m9_info_grid import (A, B, BATT, CANVAS, CHILD_VISIBLE, DRAW, DRAW_END, DRA
 START = 0x2A00C                             # Pro Max dotnum; ifit 0x2a0d8, iwrap 0x2a192, info_draw 0x2a336
 DOTD = 0x2A986                              # Pro Max dot digits '0'..'9', '-': 28 bytes each (advance, 0, 13 x u16)
 K_BATT, K_SHOTS, K_SHUTTER, K_LENS = 0x28286, 0x2828D, 0x282A0, 0x282AD   # keys (m9_info_i18n)
+EXTERNAL_OK: dict = {}                      # pc -> target of calls into the replaced range that cannot run (m9_base12)
 
 COL = {k: rgb(v) for k, v in {"bg": "#000000", "line": "#3a3a40", "grey": "#8e8e93", "dim": "#3a3a40",
                               "white": "#ffffff", "red": "#e20613"}.items()}
@@ -526,7 +527,7 @@ def check_base(img: bytes) -> None:
         if w0 & 0xFF00 in (0xE200, 0xE300):
             off = ((w0 & 0xFF) << 16) | w1
             t = pc + (off - (1 << 24) if off & 0x800000 else off) * 2
-            assert not START <= t < DRAW_END, f"{pc:#x} jumps into the replaced range ({t:#x})"
+            assert not START <= t < DRAW_END or EXTERNAL_OK.get(pc) == t, f"{pc:#x} jumps into the replaced range ({t:#x})"
         v = struct.unpack_from("<I", img, o)[0]
         assert not START <= v < DRAW_END or (pc == SLOT and v == DRAW), f"{pc:#x} holds an address in the range ({v:#x})"
 

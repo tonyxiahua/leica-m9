@@ -80,6 +80,21 @@ ISO 键在模拟器里叫 `key_t`：按住它再按方向键选 ISO，松开后�
 
 模拟器不能拍照，所以“无压缩 DNG + JPG”只验证到菜单和张数估算，没有真的写出文件。
 
+## XLAB 14 的结果（2026-12-14，`output/m9_v1216_promax12_xlab_v14.upd`，改用上游 Pro Max v1.2、取消胶片风格）
+
+| 检查 | 结果 |
+| --- | --- |
+| 相机自己的升级程序从官方 1.216 装入 XLAB 14（`shots/v14_update/`） | 升级完成；写进闪存的 app、fpga、gui.ar、luts.ar、body、bf.ar 都与包一致（luts.ar 就是上游 v1.2 的色彩数据，XLAB 没改） |
+| 34 行逐行打开（`shots/v14_items_opened_1..3.png`、`v14_items_rows_*.png`） | 顺序是五组（存储卡与维护在相机设置前面）；每一行弹出的都是它自己的选项或页面；反差只剩 低 / 中低 / 标准 / 中高 / 高；暗部高光细节是 关闭 / 开启 / 开启 2x；JPEG 高画质在 DNG 压缩后面；没有“INFO 页自定义”一行；固件行显示 XLAB 14 |
+| 只拍 DNG（`shots/v14_dng_only.png`） | 饱和度、反差、锐度、色彩空间四行变灰且打不开，改回 JPG 后恢复（JPEG 高画质这一行是上游自己的，不变灰，和上游一样） |
+| 拔卡 / 插卡（`shots/v14_card.png`） | 文件夹管理、格式化 SD 卡两行表现和 XLAB 13 一样（模拟器里拔卡不变灰，验证不了变灰本身） |
+| INFO 页和曝光指示（`shots/v14_info_states.png`） | 点阵四行版式；A 档无符号；手动档平衡 ●、欠曝 ▶、过曝 ◀；3 秒内询问控制器：手动 10 次，A 档 0 次，关页 0 次 |
+| 九种语言（`shots/v14/`、`v14_5_contrast_popup_all.png`、`v14_3_pixmap_prompt_all.png`、`v14_2_firmware_all.png`、`v14_8_page14_all.png`） | 108 张和 XLAB 13 逐张比：INFO 页、SET 菜单 18 张完全相同；其余的差别是菜单顺序、反差去掉胶片名、坏点检测的新提示（盖镜头盖、ISO 400、1/30）和滚动条。新提示九种语言都在框内 |
+| 新行和新选项的九种语言（`shots/v14_jpeg_all.png`、`v14_tone_all.png`） | JPEG 高画质一行和暗部高光细节的“开启 2x”选项，九种语言都显示完整、没有截断 |
+| 刷回官方 1.216（`shots/v14_rollback.png`） | 升级完成；各分区与官方包一致；能开机进官方菜单、官方 INFO 页和 SET 菜单 |
+
+走语言时用 `python3 scripts/m9_emu_langs.py --layout groups12 …`（XLAB 14 起，34 行）。模拟器里没有照片，回放信息页的三个新标题（直方图、曝光 · 文件、拍摄）看不到，只做了门禁的宽度检查。
+
 ## XLAB 13 的结果（2026-12-14，`output/m9_v1216_promax_xlab_v13.upd`，主菜单分成五组）
 
 | 检查 | 结果 |

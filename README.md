@@ -1,31 +1,28 @@
 <!-- XLAB:START -->
 # Leica M9 · XLAB 版
 
-这是 [LiJianle/leica-m9](https://github.com/LiJianle/leica-m9)（Leica M9 Pro Max）的一个分支。XLAB 在 Pro Max v1.0 之上继续改，最新的是 **XLAB 13**（主菜单分成五组；模拟器里验证过，还没有上相机）。已经刷进一台 M9 并正常使用的是 XLAB 12。
+这是 [LiJianle/leica-m9](https://github.com/LiJianle/leica-m9)（Leica M9 Pro Max）的一个分支。最新的是 **XLAB 14**：基于上游 Pro Max v1.2，上游的图像处理改动全收，取消了 XLAB 的胶片风格、改用上游的暗部高光细节“开启 2x”（模拟器里验证过，还没有上相机）。已经刷进一台 M9 并正常使用的是 XLAB 12。
 
-<p align="center"><img src="xlab/emu_lab/shots/v12_states.png" alt="XLAB 12 的 INFO 页" width="100%"></p>
-<p align="center"><sub>XLAB 12 的 INFO 页（模拟器截图）：四行点阵版式，手动曝光时快门一行左侧是曝光指示 ▶ ● ◀</sub></p>
+<p align="center"><img src="xlab/emu_lab/shots/v12_states.png" alt="XLAB 的 INFO 页" width="100%"></p>
+<p align="center"><sub>XLAB 的 INFO 页（模拟器截图）：四行点阵版式，手动曝光时快门一行左侧是曝光指示 ▶ ● ◀</sub></p>
 
-相对 Pro Max v1.0 多了这些：
+相对上游 Pro Max v1.2 多了这些：
 
-- **INFO 页重排**：快门最大、ISO 其次、镜头一行，底部是电池和剩余张数；数字和 `Bulb`、`Auto` 用点阵字，黑 / 红 / 灰配色。
+- **INFO 页重排**：快门最大、ISO 其次、镜头一行，底部是电池和剩余张数；数字和 `Bulb`、`Auto` 用点阵字，黑 / 红 / 灰配色（上游 v1.2 的“INFO 页自定义”关掉）。
 - **INFO 页显示 ISO**：原来的 SD 卡容量一格改成当前 ISO。
 - **曝光指示 ▶ ● ◀**：手动曝光时显示在 INFO 页，和取景器里的三个灯同一套算法，光线变了不用按键也会跟着变。
-- **胶片风格**：Kodak Portra 400、Kodak Ektar 100、Fujifilm Velvia 100 三套 JPG 风格，原厂风格全部保留。
+- **主菜单分组**：34 行按 画质 / 拍摄 / 镜头、文件与显示 / 存储卡与维护 / 相机设置 排成五组，只调换先后，不改功能。
 - **界面文字**：简繁中文改进用词；德、法、意、西、日、俄补上 Pro Max 新功能的译文；INFO 页标题跟随语言。
-- **主菜单分组**（XLAB 13）：33 行按 画质 / 拍摄 / 镜头、文件与显示 / 相机设置 / 存储卡与维护 排成五组，只调换先后，不改功能。
-- **版本显示**：菜单“固件”一行显示 `XLAB 13`。
+- **版本显示**：菜单“固件”一行显示 `XLAB 14`。
 
 全部说明、版本记录、验证结果和生成办法在 **[xlab/README.md](xlab/README.md)**。
 
 > [!WARNING]
 > 非官方固件，和徕卡公司没有关系，刷机风险自负。这个仓库不提供 XLAB 版的现成升级文件，要用自己下载的官方 1.216 在本机生成。
 
-下一步计划：把 XLAB 移到上游 v1.2 之上，引进它的图像处理改动。
-
 ---
 
-以下是上游 Pro Max v1.0 的原始说明，XLAB 版保留了它的全部功能。其中的下载链接是上游的 Pro Max，不是 XLAB 版；上游之后发布的 v1.1、v1.2 这里还没有合并（XLAB 的补丁和 v1.2 有几处用到同一块地方，不能直接套上去，见 xlab/README.md）。
+以下是上游 Pro Max 的原始说明（已同步到 v1.2），XLAB 版保留了它的全部功能（“INFO 页自定义”除外）。其中的下载链接是上游的 Pro Max，不是 XLAB 版。
 
 <!-- XLAB:END -->
 # Leica M9 Pro Max

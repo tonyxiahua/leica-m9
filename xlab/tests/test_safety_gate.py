@@ -798,6 +798,138 @@ class GateBase(unittest.TestCase):
         self.assertEqual(cp.sha256_file(d / "card" / cp.CARD_NAME), self.info["sha256"])
 
 
+class GateBase12(unittest.TestCase):
+    """XLAB 14 on Pro Max v1.2: no film looks, Pro Max's own INFO cards off, XLAB's INFO page and menu groups."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.info = next(b for b in POLICY["bases"] if b["id"] == "promax_v1.2")
+        cls.base = g.Base(cls.info, ST.key)
+        cls.sets = {s["name"]: s for s in cls.info["bf547_patch_sets"]}
+
+    def setUp(self):
+        import m9_base12 as mb
+        mb.configure()
+        self.addCleanup(mb.restore)
+
+    def mvariant(self, name, edit_bf=None, data=None):
+        import m9_promax_l10n as l10n
+        tree = l10n.parse_wad(self.base.dec)
+        if data is not None:
+            l10n.set_leaf(tree, "GUI/TRANS", l10n.apply_text(self.base.leaf("GUI/TRANS"), data)[0])
+        if edit_bf is not None:
+            bf = bytearray(self.base.leaf("BF547"))
+            edit_bf(bf)
+            l10n.set_leaf(tree, "BF547", bytes(bf))
+        p = TMP / f"{name}.upd"
+        p.write_bytes(g.seal_upd(l10n.build_wad(tree), ST.key))
+        return p
+
+    def stages(self):
+        import m9_base12 as mb
+        import m9_info_dots as dots
+        import m9_info_i18n as ii
+        import m9_info_iso as iso
+        import m9_menu_order as mo
+        b0 = self.base.leaf("BF547")
+        b1 = mb.apply_info_off(b0)
+        b2 = ii.apply(b1)
+        b3 = iso.apply(b2)
+        b4 = dots.apply(b3, "4m")
+        return b0, b1, b2, b3, b4, mo.apply(b4)
+
+    def test_base_itself_passes(self):
+        r = gate(Path(self.base.path))
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+        self.assertEqual(r["reference"], "promax_v1.2")
+
+    def test_v12_checks_and_layout(self):
+        import m9_base12 as mb
+        b0 = self.base.leaf("BF547")
+        mb.check(b0)
+        lay = mb.layout()
+        self.assertEqual(lay["iso_fmt"][0], mb.CODE_ORG)
+        self.assertLessEqual(lay["iso_fmt"][1], lay["meter region 1"][0])       # no overlap
+        self.assertLessEqual(lay["meter region 1"][1], mb.OLD_INFO_END)        # inside the dead routine
+        self.assertGreaterEqual(lay["iso_fmt"][0], mb.OLD_INFO)
+        # the custom INFO entry points are reachable only through the three slots XLAB puts back
+        b1 = mb.apply_info_off(b0)
+        for slot, now, orig, _w in mb.INFO_SLOTS:
+            self.assertEqual(struct.unpack_from("<I", b1, slot - 0x20000)[0], orig)
+            self.assertEqual(mb.word_refs(b1, now, now + 2), [])
+
+    def test_registered_sets_are_what_the_scripts_make(self):
+        b0, b1, b2, b3, b4, b5 = self.stages()
+        order = ["INFO 页：关掉 Pro Max v1.2 自带的 INFO 自定义", "INFO 页标题跟随语言", "INFO 页左下卡片显示 ISO",
+                 "INFO 页曝光指示", "主菜单分组重排"]
+        self.assertEqual(list(self.sets), order)
+        for name, (a, b) in zip(order, [(b0, b1), (b1, b2), (b2, b3), (b3, b4), (b4, b5)]):
+            for p in self.sets[name]["patches"]:
+                o, n = int(p["addr"], 16) - 0x20000, len(p["new"]) // 2
+                self.assertEqual(b[o:o + n].hex(), p["new"], (name, p["addr"]))
+                self.assertEqual(b0[o:o + n].hex(), p["old"], (name, p["addr"]))
+        r = gate(self.mvariant("pm12_all", lambda bf: bf.__setitem__(slice(None), b5)))
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+        self.assertEqual((r["reference"], r["level"], r["changed"]), ("promax_v1.2", "L3", ["BF547"]))
+
+    def test_info_page_needs_custom_info_off(self):
+        # XLAB's INFO page replaces ifit / iwrap; without the three slots back, Pro Max's card code would call them
+        b0, b1, b2, b3, b4, b5 = self.stages()
+        def no_off(bf):
+            bf[:] = b5
+            for slot, now, _orig, _w in __import__("m9_base12").INFO_SLOTS:
+                bf[slot - 0x20000:slot - 0x20000 + 4] = struct.pack("<I", now)
+        self.assertIn("G5", failed(gate(self.mvariant("pm12_no_off", no_off))))
+
+    def test_menu_order_v12(self):
+        import m9_menu_order as mo
+        b0, *_rest, b4, b5 = self.stages()
+        o = mo.TABLE - 0x20000
+        old, new = b4[o:o + mo.N * mo.REC], b5[o:o + mo.N * mo.REC]
+        recs = lambda t: [t[i:i + mo.REC] for i in range(0, len(t), mo.REC)]
+        term = b0[o + mo.N * mo.REC:o + (mo.N + 1) * mo.REC]
+        self.assertEqual(recs(new)[-1], term)                                    # Custom INFO -> terminator copy
+        kept = [r for r in recs(old) if struct.unpack_from("<I", r, 4)[0] != 0x10F7]
+        self.assertEqual(sorted(recs(new)[:-1]), sorted(kept))                   # the others, unaltered
+        ne = mo.entries(b0, new, mo.N - 1)
+        ids = [f[1] for _k, _r, f in ne]
+        self.assertNotIn(0x10F7, ids)
+        for sid in mo.BY_ID:
+            self.assertTrue(all(i < mo.LOOKED_AT for i, x in enumerate(ids) if x == sid), hex(sid))
+        self.assertEqual(ids.index(0x1021), 24)                                  # format card
+        vis = mo.visible(ne)
+        self.assertEqual(len(vis), 34)
+        self.assertEqual(vis[14:22], ["Lens detection", "DNG setup", "JPEG quality+", "Color managem.", "Folder managem.",
+                                      "Auto review", "Histogram", "Monitor brightness"])
+        self.assertEqual(vis[22:27], ["Format SD card", "Sensor cleaning", "Pixel mapping", "Reset", "Firmware"])
+        self.assertEqual(vis[27:], ["Save user profile", "Auto power off", "Acoustic signal", "Date", "Time",
+                                    "Language", "USB connection"])
+
+    def test_xlab14_package(self):
+        import m9_promax_l10n as l10n
+        st, base, data = l10n.load_inputs(LAB / "l10n" / "promax12_l10n.json")
+        self.assertEqual(base.id, "promax_v1.2")
+        dec, trans, _log = l10n.make(st, base, data)
+        p = TMP / "pm12_xlab14.upd"
+        p.write_bytes(g.seal_upd(dec, ST.key))
+        r = gate(p, legacy=True)
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+        self.assertEqual((r["reference"], r["level"]), ("promax_v1.2", "L3"))
+        self.assertEqual(sorted(r["changed"]), ["BF547", "GUI/TRANS"])          # colour data as Pro Max v1.2 has it
+        for lang in tt.parse_trans(trans)["languages"]:
+            for pr in lang.get("pairs", []):
+                self.assertNotRegex(pr["dst"], "Portra|Ektar|Velvia|胶片|底片", (lang["name"], pr["src"]))
+
+    def test_xlab13_unchanged(self):
+        import hashlib
+        import m9_base12 as mb
+        import m9_promax_l10n as l10n
+        mb.restore()                        # XLAB 13 is built on v1.0, with the scripts' v1.0 layout
+        st, base, data = l10n.load_inputs()
+        dec, _t, _l = l10n.make(st, base, data)
+        self.assertEqual(hashlib.sha256(g.seal_upd(dec, ST.key)).hexdigest()[:8], "2370315e")
+
+
 class CardPrep(unittest.TestCase):
     def setUp(self):
         self.card = Path(tempfile.mkdtemp(prefix="m9card_"))

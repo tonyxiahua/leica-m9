@@ -72,6 +72,7 @@ python3 -m unittest tests/test_safety_gate.py -v
 
 - 基础包文件：`bases/promax_v1.0/M9-1_216.UPD`，由官方 1.216 加该项目源码重新生成，SHA-256 与它的发布版一致，也与策略登记的一致。
 - 候选包的 BF547 与基础包逐字节相同时，门禁改用它当参照：**只允许 `LUTS/PROCESS/LUTS`（色彩数据）与基础包不同**，其余任何分段有一个字节不同就拒绝；色彩数据仍要过槽位保护、矩阵行和、曲线单调等检查。
+- 2026-12-14 起登记了第二个基础包 `promax_v1.2`（上游 LiJianle Pro Max v1.2，`bases/promax_v1.2/M9-2_012.UPD`，本机用官方 1.216 加上游源码重建，SHA-256 与上游发布说明一致；这台相机没有刷过 v1.2 本身）。它的派生包（XLAB 14 起）只允许 `GUI/TRANS` 和登记过的 BF547 位置与它不同，色彩数据不能改；登记的 5 套补丁见策略和 [l10n/README.md](../l10n/README.md) 的“XLAB 14”。门禁按 BF547 逐个比对两个基础包，选与候选包对得上的那个当参照。
 - 基础包文件若与登记的 SHA-256 不符，就不会被当作参照，候选包按官方原包判定（必然被拒）。
 - 回原厂仍然是 B 卡刷官方 1.216；回 Pro Max 则把基础包本身过门禁写卡。
 - 第一个这样的包是胶片风格 v1（`output/m9_v1216_promax_film_v1.upd`，说明见 [film_looks/README.md](../film_looks/README.md)）。
@@ -97,6 +98,7 @@ python3 -m unittest tests/test_safety_gate.py -v
 | v4 | v3 + BF547 菜单表重排 201 B | L3 | PASS | 正常：刷写与启动成功（用户报告） |
 | v5 | 简中 70 条 + 菜单表 201 B + AWB 代码 124 B | L3 | PASS | 不完善：刷写与启动成功，白平衡功能不完善，已决定先回滚 |
 | LiJianle Pro Max v1.0（第三方） | BF547、BF561、LUTS、LENS、GAINMAP、TRANS | 参照包 | PASS（作为已登记的基础包） | 正常：用户 2026-12-12 实机安装无问题 |
+| LiJianle Pro Max v1.2（第三方） | 相对 v1.0 又改了 BF547、LUTS、TRANS | 参照包 | PASS（作为已登记的基础包） | 本机未刷过；上游作者自用 |
 | Pro Max + 胶片风格 v1 | Pro Max 之上只改色彩表：6 对矩阵 + 12 条曲线（Portra 400 / Ektar 100 / Velvia 100） | L1（相对 Pro Max） | PASS | 正常：用户 2026-12-12 报告能开机进菜单、菜单正常；画面效果未评估 |
 | Pro Max + 胶片风格 + 多语言 v2 | 色彩表（Portra 挪到饱和度“低”）+ 词库 324 条（8 种语言，反差菜单显示胶片名） | L2（相对 Pro Max） | PASS | 未上过实机；模拟器里发现外语界面白平衡偏移数值显示成中文，已被 v7 取代 |
 | XLAB v7 | v2 的色彩表 + 词库 365 条 + 主控程序 115 字节（菜单版本文字 XLAB v7、INFO 页标题跟随语言） | L3（相对 Pro Max） | PASS | 正常：用户 2026-12-12 夜报告刷好了、能正常开机、菜单“固件”显示 XLAB v7（其余项目未逐项报告） |
