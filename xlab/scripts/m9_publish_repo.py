@@ -41,7 +41,7 @@ def main() -> int:
         print(f"{repo} is not a checkout of the Pro Max repository")
         return 1
     out = repo / "xlab"
-    files = [LAB / f for f in FILES] + sorted((LAB / "emu_lab" / "shots").glob("*.png"))
+    files = [LAB / f for f in FILES] + sorted((LAB / "emu_lab" / "shots").glob("*.png")) + sorted((LAB / "emu_lab" / "shots").glob("*.gif"))
     left, n = [], 0
     for src in files:
         dst = out / src.relative_to(LAB)

@@ -93,6 +93,8 @@ ISO 键在模拟器里叫 `key_t`：按住它再按方向键选 ISO，松开后�
 | 新行和新选项的九种语言（`shots/v14_jpeg_all.png`、`v14_tone_all.png`） | JPEG 高画质一行和暗部高光细节的“开启 2x”选项，九种语言都显示完整、没有截断 |
 | 刷回官方 1.216（`shots/v14_rollback.png`） | 升级完成；各分区与官方包一致；能开机进官方菜单、官方 INFO 页和 SET 菜单 |
 
+实机（用户报告 2026-12-14）：已刷进相机，固件显示 XLAB 14，功能正常。
+
 走语言时用 `python3 scripts/m9_emu_langs.py --layout groups12 …`（XLAB 14 起，34 行）。模拟器里没有照片，回放信息页的三个新标题（直方图、曝光 · 文件、拍摄）看不到，只做了门禁的宽度检查。
 
 ## XLAB 13 的结果（2026-12-14，`output/m9_v1216_promax_xlab_v13.upd`，主菜单分成五组）
