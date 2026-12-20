@@ -243,7 +243,12 @@ def run_acceptance_suite(
     # Unpack stock reference first
     stock_ok, stock_info = unpack_raw_upd(stock_upd, key)
     stock_lumps = stock_info.get("lumps", {})
-    stock_m9 = M9Luts(extract_process_luts(stock_lumps["LUTS"])) if stock_ok else None
+    stock_m9, stock_luts_err = None, None
+    if stock_ok:
+        try:
+            stock_m9 = M9Luts(extract_process_luts(stock_lumps["LUTS"]))
+        except ValueError as e:      # a base whose colour data has another layout (Pro Max v1.3 on)
+            stock_luts_err = str(e)
 
     # T1: Candidate Container & BF547 Checksum Integrity
     cand_ok, cand_info = unpack_raw_upd(candidate_upd, key)
@@ -344,6 +349,20 @@ def run_acceptance_suite(
             add_test("T4", "色彩矩阵数值安全", "Color Matrix Safety", "FAIL", f"PROCESS/LUTS 解析失败: {e}", str(e))
             add_test("T5", "11LUT8 色调曲线安全", "11LUT8 Curve Safety", "FAIL", "无法解析 LUTS", "Cannot parse LUTS")
             add_test("T6", "UM_Gauss3LUT 锐化核安全", "Sharpening LUT Safety", "FAIL", "无法解析 LUTS", "Cannot parse LUTS")
+
+    if stock_luts_err is not None and cand_ok:
+        # The reference's colour data is not in the layout this parser knows. T4-T6 can then only pass when the
+        # candidate's colour data is that very data, byte for byte (XLAB on Pro Max v1.3 does not change it).
+        same = cand_lumps.get("LUTS") == stock_lumps.get("LUTS")
+        for tid, zh, en in (("T4", "色彩矩阵数值安全", "Color Matrix Safety"),
+                            ("T5", "11LUT8 色调曲线安全", "11LUT8 Curve Safety"),
+                            ("T6", "UM_Gauss3LUT 锐化核安全", "Sharpening LUT Safety")):
+            if same:
+                add_test(tid, zh, en, "PASS", f"色彩数据与参照包逐字节相同（参照包的格式旧解析器不认：{stock_luts_err}）",
+                         f"Colour data identical to the reference (reference layout not parsed: {stock_luts_err})")
+            else:
+                add_test(tid, zh, en, "FAIL", f"参照包的色彩数据解析不了（{stock_luts_err}），候选包的又与它不同",
+                         f"Reference colour data not parsed ({stock_luts_err}) and the candidate's differs")
 
     if cand_m9 is not None and stock_m9 is not None:
         # T4: Color Matrix Safety (22 x 3x3 Q3.13)

@@ -65,6 +65,7 @@ from m9_info_grid import A, B, FILLR, SHUTTER  # noqa: E402
 R1, R1_END = 0x50FB4, ISO.AREA_END           # behind iso_fmt (136 bytes from 0x50f2c)
 R2, R2_END = 0x4A8B0, 0x4AA00                # rest of uiroot_ctor_dup behind Pro Max's fp_erase
 R2_STOCK_SHA = "7101de8f"                    # SHA-256 (first 8 digits) of the stock bytes the region must still hold
+R2_AFTER_FP_ERASE = True                     # region 2 starts right behind Pro Max's fp_erase (v1.0 / v1.2); not on v1.3
 SLOT, STOCK_EVENT = 0xFCD18, 0x27340        # INFO page event method: Pro Max wrapper of infoscr_on_event
 ACQ, ACQ_IOCTL, REQ_INFO = 0xE2F68, 0x34E20, 0x4001
 SETTINGS, PROFILE, REC, ISO_OFF, COMP_OFF = ISO.SETTINGS, ISO.PROFILE, ISO.REC, ISO.ISO_OFF, 0x84
@@ -258,7 +259,8 @@ def check_base(img: bytes) -> None:
     assert struct.unpack_from("<4i", img, ISO_TAB - B + 16 * 4) == (160, 1450 << 8, 1, 4), "ISO table moved"
     assert struct.unpack_from("<19h", img, COMP_TAB - B)[::9] == (-768, 0, 768), "compensation table moved"
     assert ISO.ORG + len(ISO.code().assemble()) <= R1, "iso_fmt reaches into the meter code"
-    assert img[R2 - 2 - B:R2 - B] == bytes.fromhex("1000"), "Pro Max's fp_erase does not end with RTS at 0x4a8ae"
+    if R2_AFTER_FP_ERASE:
+        assert img[R2 - 2 - B:R2 - B] == bytes.fromhex("1000"), "Pro Max's fp_erase does not end with RTS at 0x4a8ae"
     assert hashlib.sha256(img[R2 - B:R2_END - B]).hexdigest()[:8] == R2_STOCK_SHA, "region 2 is not the stock dead code"
     # nothing outside region 2 jumps or points into it
     for o in range(0, len(img) - 3, 2):

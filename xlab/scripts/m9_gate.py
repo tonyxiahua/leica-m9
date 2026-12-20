@@ -338,12 +338,17 @@ def check_luts(new: bytes, old: bytes, protected: dict | None = None) -> list[st
 def _font_map(font: bytes) -> dict[int, int]:
     _, max_cp, dir_ofs, _ = struct.unpack_from("<4I", font, len(font) - 16)
     out = {}
+    # Characters the font has no picture for get a 1x1 blank glyph (、 and ， in both fonts, 。 in FONT2):
+    # they draw nothing, so a glyph of one pixel or less counts as present only for the space characters.
     for cp in range(max_cp):
         off = dir_ofs + cp * 12
         if off + 12 > len(font) - 16:
             break
-        _, _, w, hh, adv, _ = struct.unpack_from("<bbBBII", font, off)
-        if adv or w or hh:
+        # x, y, w, h, advance (1 byte), 3 bytes 0 in stock (Pro Max v1.3's smoothed fonts keep the
+        # alpha-map offset there), u32 bitmap offset. v1.3 also empties the glyphs of Chinese characters
+        # no text of its own uses (w = h = 0, the advance stays): those draw nothing, so they count as missing.
+        _, _, w, hh, adv = struct.unpack_from("<bbBBB", font, off)
+        if (w or hh) and (cp in (0x20, 0x3000) or w * hh > 1):
             out[cp] = adv
     return out
 

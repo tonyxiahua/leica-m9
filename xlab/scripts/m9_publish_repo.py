@@ -20,10 +20,12 @@ REWRITE = [                                       # longest first
 ]
 SCRIPTS = """m9_gate m9_acceptance_test m9_lut_sim m9_trans_tool m9_card_prep m9_build_l2 m9_unpack m9_repack
 m9_verify_upd m9_film_looks m9_film_reference m9_promax_l10n m9_info_i18n m9_info_iso m9_info_grid m9_info_dots
-m9_info_meter m9_menu_order m9_base12 m9_emu_drive m9_emu_langs m9_emu_update m9_emu_sheet m9_emu_objcopy m9_publish_repo""".split()
+m9_info_meter m9_menu_order m9_base12 m9_emu_drive m9_emu_langs m9_emu_update m9_emu_sheet m9_emu_objcopy m9_publish_repo
+m9_register_v13 m9_menu_tabs m9_about m9_wordmark m9_emu_tabs m9_emu_info_states""".split()
 FILES = [f"scripts/{n}.py" for n in SCRIPTS] + [
     "scripts/m9_bfdis.c", "scripts/m9_m16dis.c",
-    "l10n/promax_l10n.json", "l10n/promax12_l10n.json", "l10n/README.md",
+    "l10n/promax_l10n.json", "l10n/promax12_l10n.json", "l10n/promax13_l10n.json", "l10n/promax16_l10n.json",
+    "l10n/xlab_film_wordmark.txt", "l10n/README.md",
     "safety/m9_safety_policy.json", "safety/README.md",
     "tests/test_safety_gate.py",
     "film_looks/looks.json", "film_looks/README.md", "film_reference/SPEKTRAFILM_LICENSE.txt",

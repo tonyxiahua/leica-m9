@@ -26,6 +26,13 @@ mods/m9-plus/mod-menu41.json; same SHA-256 as its release) differs from v1.0 whe
 3. XLAB's INFO page calls the translator tr 0x50dcc itself (unchanged in v1.2), so the 16-byte stub and the
    twelve redirected calls of v1.0 are left out (they lay in the scheme-24 routine and in info_draw, both
    replaced now). The title keys stay at 0x28286.. (in v1.2 only those two routines refer to the strings).
+
+Pro Max v1.3 (M9-2_013.UPD, its steps 42-87; XLAB 15 on) keeps all of the above byte for byte: the INFO
+slots, the custom-INFO entry points, the card routine and its callers, the scheme-24 routine and the
+title strings are the same, and check() passes on it (static reading of its mods/m9-plus/mod-menu87.json,
+2026-12-20). One thing moved: its step 49 put new code into 0x4a8b0..0x4a9aa and calls it from 0x368dc and
+0xc9bb2, so the second part of the exposure indicator cannot stay there. It goes into the scheme-24 room
+behind the first part (0x27804..0x279e2, 478 bytes for its 326). configure("v1.3") sets that up.
 """
 from __future__ import annotations
 
@@ -39,6 +46,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 B = 0x20000
 BASE_ID = "promax_v1.2"
+BASE_IDS = {"v1.2": "promax_v1.2", "v1.3": "promax_v1.3"}
+R2_V13_SHA = "d55fa156"                        # v1.3 bytes at 0x27804..0x279e2 (the scheme-24 routine's tail)
 OLD_INFO, OLD_INFO_END = 0x27606, 0x279E2      # scheme-24 INFO draw; 0x279e2 starts another function (live)
 OLD_INFO_SHA = "c66978e0"                      # first 8 digits of the SHA-256 of those bytes in v1.2
 CODE_ORG = 0x27608                             # XLAB code starts here (4-aligned, behind the routine's first push)
@@ -139,12 +148,14 @@ def _mods():
     return dots, grid, i18n, iso, meter
 
 
-_NAMES = [(4, "R1"), (4, "R1_END"), (2, "STUB_AND_SITES"), (3, "ORG"), (3, "AREA_END"), (1, "ISO_FMT"), (0, "ISO_FMT"),
+_NAMES = [(4, "R1"), (4, "R1_END"), (4, "R2"), (4, "R2_END"), (4, "R2_STOCK_SHA"), (4, "R2_AFTER_FP_ERASE"), (4, "METER_FULL"), (2, "STUB_AND_SITES"), (3, "ORG"), (3, "AREA_END"), (1, "ISO_FMT"), (0, "ISO_FMT"),
           (0, "EXTERNAL_OK")]
 
 
-def configure() -> None:
-    """Point the XLAB INFO scripts and the menu script at the v1.2 layout; restore() goes back to v1.0."""
+def configure(base: str = "v1.2") -> None:
+    """Point the XLAB INFO scripts and the menu script at the v1.2 or v1.3 layout; restore() goes back to v1.0."""
+    global BASE_ID
+    BASE_ID = BASE_IDS[base]
     import m9_menu_order as menu
     dots, grid, i18n, iso, meter = mods = _mods()
     if not _saved:
@@ -154,9 +165,18 @@ def configure() -> None:
     n = len(iso.code().assemble())
     meter.R1 = (CODE_ORG + n + 3) & ~3
     meter.R1_END = OLD_INFO_END
+    if base == "v1.3":                          # region 2 follows region 1 in the scheme-24 room
+        n1 = len(meter.code()[0].assemble())
+        meter.R2 = (meter.R1 + n1 + 3) & ~3
+        meter.R2_END = meter.R1_END = OLD_INFO_END
+        meter.R1_END = meter.R2
+        assert meter.R2 == 0x27804, f"region 2 would start at {meter.R2:#x}; R2_V13_SHA is for 0x27804"
+        meter.R2_STOCK_SHA = R2_V13_SHA
+        meter.R2_AFTER_FP_ERASE = False
+        meter.METER_FULL = meter.R2                 # m9_info_dots calls region 2's first routine here
     grid.ISO_FMT = dots.ISO_FMT = CODE_ORG       # iso_fmt is the first label of iso.code()
     dots.EXTERNAL_OK = dict(DEAD_CALLERS)
-    menu.use("v1.2")
+    menu.use(base)
 
 
 def restore() -> None:
@@ -166,6 +186,8 @@ def restore() -> None:
         setattr(mods[i], n, v)
     _saved.clear()
     menu.use("v1.0")
+    global BASE_ID
+    BASE_ID = BASE_IDS["v1.2"]
 
 
 def layout() -> dict:

@@ -71,13 +71,28 @@ V12 = {
 }
 
 
+# Pro Max v1.3 (XLAB 15 on): 34 entries. Its steps 45-68 moved "AWB fine-tune", "Tone detail" (now
+# dynamic range optimiser), "WB shift", "High ISO NR" and "JPEG quality+" into the "Image quality" sub-page
+# (0x10fc) and added the "Film simulation" sub-page (0x10fb); a sub-page swaps in another row table and
+# goes back to the main table at 0x2aec8 (its own pointer at 0x42338). The main table keeps Leica's 28 rows
+# plus "Firmware" (0x10f2: SET opens Pro Max's about page), "Film simulation", "Image quality",
+# "INFO layout" (0x10f7) and "Pixel mapping". XLAB keeps its own INFO page, so "INFO layout" is taken out.
+# Picture group: saturation, contrast, sharpening and the two sub-page rows; the other groups as in
+# XLAB 14 (lens / files / display without "JPEG quality+", which is in the sub-page now). 31 visible rows;
+# "Format SD card" is entry 21, the last of the ids Leica's loops look for is entry 21 too.
+V13 = {
+    "N": 34, "TABLE_SHA": "7efb8201", "DROP": [("INFO layout", 0)],
+    "ORDER": _P[:4] + [("Image quality", 0), ("Film simulation", 0)] + _S + _L + _K + _C,
+    "GROUPS": [("picture", 5), ("shooting", 7), ("lens / files / display", 7), ("card / care", 5), ("camera", 7)],
+}
+
 V10 = {"N": N, "TABLE_SHA": TABLE_SHA, "DROP": DROP, "ORDER": ORDER, "GROUPS": GROUPS}
 
 
 def use(base: str) -> None:
-    """Switch the table description to a Pro Max base: "v1.0" (the default) or "v1.2"."""
+    """Switch the table description to a Pro Max base: "v1.0" (the default), "v1.2" or "v1.3"."""
     global N, TABLE_SHA, DROP, ORDER, GROUPS
-    d = {"v1.0": V10, "v1.2": V12}[base]
+    d = {"v1.0": V10, "v1.2": V12, "v1.3": V13}[base]
     N, TABLE_SHA, DROP, ORDER, GROUPS = (d[k] for k in ("N", "TABLE_SHA", "DROP", "ORDER", "GROUPS"))
 
 

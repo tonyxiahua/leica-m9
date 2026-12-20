@@ -80,6 +80,43 @@ ISO 键在模拟器里叫 `key_t`：按住它再按方向键选 ISO，松开后�
 
 模拟器不能拍照，所以“无压缩 DNG + JPG”只验证到菜单和张数估算，没有真的写出文件。
 
+## XLAB 16 的结果（2026-12-20，`output/m9_v1216_promax13_xlab_v16.upd`，菜单分类页 + XLAB FILM 关于页）
+
+正式包 SHA-256 `f197316e…6220`。下面每一项都是在这个包上做的（之前两版开发包的截图已删）。
+
+| 检查 | 结果 |
+| --- | --- |
+| 相机自己的升级程序从官方 1.216 装入（`shots/v16_update/`） | 升级完成；写进闪存的 app、fpga、gui.ar、luts.ar、body、bf.ar 都与包一致 |
+| 八页（`shots/v16_pages.png`，九种语言 `shots/v16_p1_all.png` … `v16_p8_all.png`） | 色彩 6 行、画质设置 4、胶片模拟 3（带“只影响 JPG”一行）、曝光 5、拍摄 4、显示与存储 6、相机 5、维护 4；标题栏左边页名、右边八格里当前页是红的；别的页的行不出现 |
+| 按键（`shots/v16/zh_s_k*.png`） | 第 1 页按左到第 8 页、第 8 页按右回第 1 页；首行按上到末行；拨轮 +1 / −1 下移 / 上移一行；关菜单再开回到原页原行；断电重开回第 1 页；弹窗开着时按右只在弹窗里动，不换页 |
+| 每一行按 SET（`shots/v16/zh_s_set_p*r*.png`，34 张） | 都打开各自的编辑方式（弹窗、行内两三项、白平衡偏移面板、确认页、关于页），按 MENU 回到原页原行（脚本逐次读屏核对） |
+| 关于页（`shots/v16_about_all.png`） | XLAB FILM 字标、Leica M9 · XLAB Version、开源免费 · 非官方固件；作者 XLAB FILM；网站 xlabfilm.com；九种语言的小标题都译了；MENU 返回 |
+| 快照模式（`shots/v16_snapshot.png`、`shots/v16_snap/`） | 只剩有可见行的三页：色彩（饱和度）、显示与存储（格式化 SD 卡）、相机（日期、时间、语言），左右键在这三页间绕；胶片页被隐藏（与上游一致）；退出快照模式后八页恢复 |
+| 九种语言（`shots/v16/`，每种 14 张：八页、饱和度和反差弹窗、关于页、坏点提示、INFO 页、SET 菜单；汇总 `shots/v16_*_all.png`） | 换语言后停在“相机”页“语言”一行；页名都在页标左边放得下；法、意、西四条收短的行名不再折行 |
+| INFO 页和曝光指示（`shots/v16_info_states.png`） | 点阵四行；A 档无符号；手动 平衡 ●、欠曝 ▶、过曝 ◀；3 秒询问控制器：手动 8 次，A 档 0 次，关页 0 次 |
+| 刷回官方 1.216（`shots/v16_rollback.png`） | 升级成功；各分区与官方包一致；能进原厂菜单（固件 1.216）和原厂 INFO 页 |
+
+走分类页用 `python3 scripts/m9_emu_tabs.py --lang 当前语言 --out 目录 langs en de … | rows | keys`（起点：MENU 开着）。它每按一次键都从屏幕读回“哪一格页标是红的、光标在第几行”，不对就停。头一次走到意大利文时停过一次：换页重画的中间帧被当成了结果，屏幕本身是对的；脚本改成遇到读不出页标的帧就再看几次。
+
+过程里发现并改掉的两件事：第一版分类页在快照模式下仍能进胶片页（上游是进不去的），已让胶片页的三行跟随“固件”一行的显隐；法文 Nettoyage capteur、意文 Luminosità Monitor、西文 Detección objetivo、Control d. carpetas 在 v1.3 字体下折成两行（XLAB 15 里也是），已收短。
+
+状态：`emu/work/x1/flash.bin` 现在是刷回后的官方 1.216（另存 `flash_stock_after_v16_rollback.bin`）；XLAB 16 的闪存是 `flash_v16.bin` + `fis_v16.bin`，测试前的是 `flash_stock_before_v16.bin` + `fis_stock_before_v16.bin`，设置是 `nvram_before_v16.bin` / `nvram_after_v16_tests.bin`。模拟器已停。
+
+## XLAB 15 的结果（2026-12-20，`output/m9_v1216_promax13_xlab_v15.upd`，基于上游 Pro Max v1.3）
+
+| 检查 | 结果 |
+| --- | --- |
+| 相机自己的升级程序从官方 1.216 装入 XLAB 15（`shots/v15_update/`、`v15_update3/`） | 六个组件都返回 0；写进闪存的 app、fpga、gui.ar、luts.ar（v1.3 的 4365920 字节）、body、bf.ar 都与包一致 |
+| 主菜单（`shots/v15/menu_p*.png`） | 31 行五组，画质组 饱和度、反差、锐度、画质设置 ▶、胶片模拟 ▶；没有“INFO 页布局”；固件行显示 XLAB 15 ▶ |
+| 两个子页（`shots/v15_langs/*_6a_subpage3.png`、`*_6b_subpage4.png`） | 九种语言都能进；左键退出后光标回到原来那一行（脚本逐次核对）；单独计时每次进出约 2.5 秒 |
+| 九种语言（`shots/v15_langs/`，126 张） | 用的是改字前的一版；按截图改了德文 Datumsaufdruck、西文 Simul. película、日文 JPG のみ・DNG そのまま，这三处在正式包上重拍（`shots/v15_fix/final_*`、`de_*`、`es_*`）。固件说明页（上游的“关于”）正常 |
+| INFO 页和曝光指示（`shots/v15_info_states.png`） | 点阵四行版式；A 档无符号；手动 平衡 ●、欠曝 ▶、过曝 ◀；3 秒询问控制器：手动 11 次，A 档 0 次，关页 0 次（曝光指示第二段换了地址，照常工作） |
+| 刷回官方 1.216（`shots/v15_rollback.png`） | 升级完成；各分区与官方包一致；能进原厂菜单和原厂 INFO 页 |
+
+走语言用 `python3 scripts/m9_emu_langs.py --layout groups13 …`（31 行，带子页进出）；INFO 页测光用 `python3 scripts/m9_emu_info_states.py --mcu-info 文件 …`（模拟器要带 `M9_MCU_INFO`、`M9_MCU_LOG=1` 启动）。头一次走语言时有两段各 8–13 分钟的停顿，单独计时复现不出来，开了防睡眠后其余七种语言各约 3 分钟。
+
+状态：`emu/work/x1/flash.bin` 现在是刷回后的官方 1.216（另存 `flash_stock_after_v15_rollback.bin`）；XLAB 15 的闪存是 `flash_v15.bin` + `fis_v15.bin`，测试前的是 `flash_stock_before_v15.bin` + `fis_stock_before_v15.bin`。
+
 ## XLAB 14 的结果（2026-12-14，`output/m9_v1216_promax12_xlab_v14.upd`，改用上游 Pro Max v1.2、取消胶片风格）
 
 | 检查 | 结果 |

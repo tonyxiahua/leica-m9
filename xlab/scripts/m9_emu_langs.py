@@ -7,7 +7,9 @@ Every cursor move is checked on the screen (see Walker.step); the walk stops ins
 when the screen is not what it expects.
 Menu layout: --layout promax is the order of the Pro Max base (33 items; Contrast 7, Language 24, Pixel
 mapping 32, up to XLAB 12), --layout groups the five groups of m9_menu_order.py (XLAB 13), --layout groups12
-the groups on Pro Max v1.2 (XLAB 14 on: 34 items, JPEG quality+ added, card / care before camera settings).
+the groups on Pro Max v1.2 (XLAB 14 on: 34 items, JPEG quality+ added, card / care before camera settings),
+--layout groups13 the groups on Pro Max v1.3 (XLAB 15: 31 items; the Image quality and Film simulation rows open
+upstream's sub-pages, which are photographed too, and leaving one with the left key must put the cursor back on its row).
 """
 import argparse
 import time
@@ -23,7 +25,10 @@ LAYOUTS = {     # row of: contrast, language, pixel mapping, saturation, firmwar
     "promax": (7, 24, 32, 6, 27, (0, 14, 21), 33),
     "groups": (1, 26, 30, 0, 32, (0, 14, 21), 33),
     "groups12": (1, 32, 24, 0, 26, (0, 14, 27), 34),
+    "groups13": (1, 29, 21, 0, 23, (0, 13, 26), 31),
 }
+SUBPAGES = {"groups13": (3, 4)}     # rows that open a sub-page
+SUBS = ()
 
 
 class Walker(Emu):
@@ -163,6 +168,15 @@ class Walker(Emu):
         self.k("set"); time.sleep(0.8)
         s("6_saturation_popup")
         self.k("set"); time.sleep(0.6)
+        for i, r in enumerate(SUBS):         # upstream sub-pages: open, photograph, leave with the left key
+            self.goto(r)
+            before = self.frame()
+            self.k("set"); time.sleep(1.0); self.settle()
+            s(f"6{'abcdef'[i]}_subpage{r}")
+            self.k("left"); time.sleep(1.0); self.settle()
+            after = self.frame()
+            if self.cursor_row(after) != self.row or self.row_text(after, self.row) != self.row_text(before, self.row):
+                raise RuntimeError(f"sub-page {r}: back on screen row {self.cursor_row(after)}, expected {self.row}")
         self.goto(PAGES[0]); s("7_page0")
         self.goto(PAGES[1]); s("8_page14")
         self.goto(PAGES[2]); s("9_page21")
@@ -190,8 +204,9 @@ def main():
     ap.add_argument("--layout", choices=sorted(LAYOUTS), default="promax")
     ap.add_argument("langs", nargs="+")
     a = ap.parse_args()
-    global CONTRAST, LANGUAGE, PIXMAP, SATURATION, FIRMWARE, PAGES, N
+    global CONTRAST, LANGUAGE, PIXMAP, SATURATION, FIRMWARE, PAGES, N, SUBS
     CONTRAST, LANGUAGE, PIXMAP, SATURATION, FIRMWARE, PAGES, N = LAYOUTS[a.layout]
+    SUBS = SUBPAGES.get(a.layout, ())
     w = Walker(a.port, a.out)
     now = a.lang
     w.sync()

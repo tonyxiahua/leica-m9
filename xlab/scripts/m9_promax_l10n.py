@@ -116,7 +116,7 @@ def load_inputs(path: Path = DATA):
     base = g.Base(next(b for b in pol["bases"] if b["id"] == bid), st.key)
     base.id = bid
     extra = {k: data[k] for k in ("_bf547_text", "_bf547_info_i18n", "_bf547_info_iso", "_bf547_info_grid", "_bf547_info_dots",
-                                   "_bf547_menu_order", "_film_looks")
+                                   "_bf547_menu_order", "_bf547_menu_tabs", "_bf547_about", "_film_looks")
              if k in data}
     data = {k: v for k, v in data.items() if not k.startswith("_")}
     data.update(extra)
@@ -142,7 +142,7 @@ def make(st, base, data):
     try:
         return _make(st, base, data)
     finally:
-        if getattr(base, "id", "") == "promax_v1.2":
+        if getattr(base, "id", "") in ("promax_v1.2", "promax_v1.3"):
             import m9_base12
             m9_base12.restore()
 
@@ -155,8 +155,11 @@ def _make(st, base, data):
     info_grid = data.pop("_bf547_info_grid", False)
     info_dots = data.pop("_bf547_info_dots", "")          # layout variant of m9_info_dots ("4"), "" = not applied
     menu_order = data.pop("_bf547_menu_order", False)     # main menu in five groups (m9_menu_order)
+    menu_tabs = data.pop("_bf547_menu_tabs", False)       # MENU in category pages (m9_menu_tabs, Pro Max v1.3)
+    about = data.pop("_bf547_about", False)               # XLAB FILM about page (m9_about, Pro Max v1.3)
     film_looks = data.pop("_film_looks", True)
-    v12 = getattr(base, "id", "") == "promax_v1.2"
+    pm = {"promax_v1.2": "v1.2", "promax_v1.3": "v1.3"}.get(getattr(base, "id", ""))   # XLAB on Pro Max v1.2 / v1.3
+    v12 = pm is not None
     trans, log = apply_text(base.leaf("GUI/TRANS"), data)
     tree = parse_wad(base.dec)
     if build_wad(tree) != base.dec:
@@ -170,7 +173,7 @@ def _make(st, base, data):
         if v12:                                           # XLAB on Pro Max v1.2: its own INFO page off, new layout
             import m9_base12
             m9_base12.check(base.leaf("BF547"))
-            m9_base12.configure()
+            m9_base12.configure(pm)
             if info_i18n:
                 bf = m9_base12.apply_info_off(bf)
         if info_i18n:
@@ -192,8 +195,19 @@ def _make(st, base, data):
             import m9_info_dots
             bf = m9_info_dots.apply(bf, str(info_dots))
         if menu_order:
+            if menu_tabs:
+                raise SystemExit("_bf547_menu_order and _bf547_menu_tabs both rewrite the main menu table")
             import m9_menu_order
             bf = m9_menu_order.apply(bf)
+        if menu_tabs or about:
+            if pm != "v1.3" or not info_i18n:
+                raise SystemExit("_bf547_menu_tabs / _bf547_about need Pro Max v1.3 and _bf547_info_i18n (their room is free only then)")
+        if menu_tabs:
+            import m9_menu_tabs
+            bf = m9_menu_tabs.apply(bf)
+        if about:
+            import m9_about
+            bf = m9_about.apply(bf)
         set_leaf(tree, "BF547", bf)
     return build_wad(tree), trans, log
 
