@@ -116,7 +116,7 @@ def load_inputs(path: Path = DATA):
     base = g.Base(next(b for b in pol["bases"] if b["id"] == bid), st.key)
     base.id = bid
     extra = {k: data[k] for k in ("_bf547_text", "_bf547_info_i18n", "_bf547_info_iso", "_bf547_info_grid", "_bf547_info_dots",
-                                   "_bf547_menu_order", "_bf547_menu_tabs", "_bf547_about", "_film_looks")
+                                   "_bf547_menu_order", "_bf547_menu_tabs", "_bf547_about", "_bf547_v17", "_film_looks")
              if k in data}
     data = {k: v for k, v in data.items() if not k.startswith("_")}
     data.update(extra)
@@ -157,6 +157,7 @@ def _make(st, base, data):
     menu_order = data.pop("_bf547_menu_order", False)     # main menu in five groups (m9_menu_order)
     menu_tabs = data.pop("_bf547_menu_tabs", False)       # MENU in category pages (m9_menu_tabs, Pro Max v1.3)
     about = data.pop("_bf547_about", False)               # XLAB FILM about page (m9_about, Pro Max v1.3)
+    v17 = data.pop("_bf547_v17", False)                   # XLAB 17: page icons, new about page, white balance list, INFO icons
     film_looks = data.pop("_film_looks", True)
     pm = {"promax_v1.2": "v1.2", "promax_v1.3": "v1.3"}.get(getattr(base, "id", ""))   # XLAB on Pro Max v1.2 / v1.3
     v12 = pm is not None
@@ -208,6 +209,12 @@ def _make(st, base, data):
         if about:
             import m9_about
             bf = m9_about.apply(bf)
+        if v17:
+            if not (menu_tabs and about and info_dots):
+                raise SystemExit("_bf547_v17 needs _bf547_menu_tabs, _bf547_about and _bf547_info_dots")
+            import m9_v17
+            ver = next(iter(slots.values()))["new"].split()[-1]      # "XLAB 17" -> "17", the number the about page shows
+            bf = m9_v17.apply(bf, ver)
         set_leaf(tree, "BF547", bf)
     return build_wad(tree), trans, log
 

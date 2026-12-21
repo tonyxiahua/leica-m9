@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Walk the category pages of XLAB 16's MENU (scripts/m9_menu_tabs.py) in the emulator and save the screens.
+"""Walk the category pages of XLAB 16 / 17's MENU (scripts/m9_menu_tabs.py) in the emulator and save the screens.
 Every move is read back from the screen (which page mark is red, which row has the cursor bar); the walk
 stops instead of pressing on when the screen is not what it expects.
 
@@ -115,7 +115,7 @@ class Tabs(Emu):
         self.settle(quiet=1.5, limit=10.0)
         self.must(P_CAMERA, R_LANGUAGE, f"after switching to {lang}")
 
-    def walk(self, lang):
+    def walk(self, lang, wb_list=False):
         s = lambda name: self.shot(f"{lang}_{name}")
         for p in range(1, NP + 1):                         # all pages, to the right, from the camera page round
             self.to_page(p)
@@ -144,6 +144,9 @@ class Tabs(Emu):
         if not self.black():
             self.k("info"); time.sleep(1.0)
         self.k("set"); time.sleep(1.5); s("s_setmenu")
+        if wb_list:                                         # XLAB 17: the white balance list (the SET cursor is on its row)
+            self.k("set"); time.sleep(1.0); self.settle(); s("t_wb_list")
+            self.k("menu"); time.sleep(0.8)                 # closes the list, the SET menu stays
         self.k("menu"); time.sleep(1.0)
         if not self.black():
             self.k("menu"); time.sleep(1.0)
@@ -201,6 +204,7 @@ def main():
     ap.add_argument("--port", type=int, default=8771)
     ap.add_argument("--out", default="emu_lab/shots/v16")
     ap.add_argument("--lang", required=True)
+    ap.add_argument("--wb-list", action="store_true", help="langs: also the white balance list of the SET menu (XLAB 17)")
     ap.add_argument("mode", choices=["langs", "rows", "keys"])
     ap.add_argument("langs", nargs="*")
     a = ap.parse_args()
@@ -211,7 +215,7 @@ def main():
             if lang != now:
                 w.language(lang, now)
                 now = lang
-            w.walk(lang)
+            w.walk(lang, a.wb_list)
             print("done", lang, flush=True)
     elif a.mode == "rows":
         w.rows(a.lang)

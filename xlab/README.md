@@ -18,12 +18,14 @@
 | **XLAB 13**（tag `xlab-13`） | 2026-12-14 | v1.0 | 主菜单排成五组（只调换先后） | 没刷，被 14 取代 |
 | **XLAB 14**（tag `xlab-14`，有 Release） | 2026-12-14 | v1.2 | 上游 v1.2 的图像处理全收；取消 XLAB 的胶片风格；关掉上游的 INFO 页自定义 | 已刷，功能正常 |
 | **XLAB 15** | 2026-12-20 | v1.3 | 上游 v1.3 的动态范围优化、胶片模拟、画质设置全收；沿用 XLAB 的点阵 INFO 页 | 已刷，功能正常（没有逐项报告） |
-| **XLAB 16** | 2026-12-20 | v1.3 | MENU 分成八个分类页（顶栏页名 + 页标，左右键换页）；固件一行打开 XLAB FILM 关于页 | **还没刷**；模拟器里全部通过 |
+| **XLAB 16**（tag `xlab-16`） | 2026-12-20 | v1.3 | MENU 分成八个分类页（顶栏页名 + 页标，左右键换页）；固件一行打开 XLAB FILM 关于页 | 没有实机报告；模拟器里全部通过 |
+| **XLAB 17**（tag `xlab-17`） | 2026-12-20 | v1.3 | 页名四个字加图标；关于页新版式（字标、Leica M9、点阵版本号）；白平衡列表改成日光、3100 K、色温设定在前；INFO 页用图标显示白平衡、胶片风格、颗粒 | **还没有实机报告**；模拟器里全部通过 |
 
 SHA-256（按[自己生成](#自己生成)的步骤，结果应当逐字节相同）：
 
 | 版本 | SHA-256 |
 |---|---|
+| XLAB 17 | `0c19c56d5da203c3582dd82c940cd2f6ba370bfcab77f698e5e8e8c0323f9306` |
 | XLAB 16 | `f197316e906b22075cba5c626bb32b6b0a388124555fff5c61903b4392436220` |
 | XLAB 15 | `e3d98652865f8c4976c5a7cceeae0b7ce4517a5fbb5315ebffc1f1aa59b3d272` |
 | XLAB 14 | `d449c3803137930d4647a7800dd537210fcc5c5c407260538d9b8298c49e012a` |
@@ -34,7 +36,8 @@ SHA-256（按[自己生成](#自己生成)的步骤，结果应当逐字节相�
 
 ## 还没确认的事
 
-- XLAB 16 没上过实机。分类页的换页、每一行的打开和返回、九种语言、关于页都只在模拟器里看过。
+- XLAB 17 和 16 都没有实机报告。分类页的换页、每一行的打开和返回、九种语言、关于页、白平衡列表、INFO 页的图标都只在模拟器里看过。
+- “手动”白平衡要对着白色表面拍一张，模拟器没有传感器，这条流程在 XLAB 17 的新列表下没有走完过；“3100 K”实拍出来的色温也没有对过。
 - XLAB 15 实机只有“显示 XLAB 15、功能正常”一句报告；动态范围优化、胶片模拟的画面没有实拍对比。
 - 曝光指示和取景器箭头在五种状态下是否完全一致，没有逐项对过（取景器是渐变的，INFO 页是分档的）。
 - 只在 Leica M9 上用过。M9-P、M-E、M9 Monochrom 没有测试。
@@ -44,9 +47,10 @@ SHA-256（按[自己生成](#自己生成)的步骤，结果应当逐字节相�
 | 路径 | 内容 |
 |---|---|
 | `scripts/m9_promax_l10n.py` | 出包入口：把词库和主控程序补丁叠到 Pro Max 基础包上，过门禁才写出文件 |
-| `l10n/promax16_l10n.json`、`promax13_l10n.json`、`promax12_l10n.json`、`promax_l10n.json` | XLAB 16、15、14、13 及以前的界面文字和补丁开关 |
+| `l10n/promax17_l10n.json`、`promax16_l10n.json`、`promax13_l10n.json`、`promax12_l10n.json`、`promax_l10n.json` | XLAB 17、16、15、14、13 及以前的界面文字和补丁开关 |
+| `scripts/m9_v17.py`、`m9_icons.py`、`l10n/xlab_icons.txt` | XLAB 17：页图标、新关于页、白平衡列表和“3100 K”、INFO 页的白平衡 / 胶片 / 颗粒图标；九个 16×16 图标的位图 |
 | `scripts/m9_menu_tabs.py` | 分类菜单（XLAB 16）：菜单表按页重排，建列表时只留当前页的行，新的按键和标题栏代码 |
-| `scripts/m9_about.py`、`m9_wordmark.py`、`l10n/xlab_film_wordmark.txt` | XLAB FILM 关于页和它的字标位图 |
+| `scripts/m9_about.py`、`m9_wordmark.py`、`l10n/xlab_film_wordmark.txt` | XLAB 16 的关于页和字标位图（XLAB 17 沿用字标，版式换了） |
 | `scripts/m9_info_i18n.py`、`m9_info_iso.py`、`m9_info_dots.py`、`m9_info_meter.py` | INFO 页的四组补丁：标题跟随语言、ISO、点阵版式、曝光指示 |
 | `scripts/m9_base12.py`、`m9_register_v13.py` | 上游 v1.2 / v1.3 上的地址和前提核对；把 v1.3 基础包和各组补丁登记进安全策略 |
 | `scripts/m9_menu_order.py` | 主菜单五组（XLAB 13 – 15） |
@@ -68,16 +72,16 @@ SHA-256（按[自己生成](#自己生成)的步骤，结果应当逐字节相�
 4. 出包和测试：
 
 ```bash
-python3 scripts/m9_promax_l10n.py build output/m9_v1216_promax13_xlab_v16.upd l10n/promax16_l10n.json
+python3 scripts/m9_promax_l10n.py build output/m9_v1216_promax13_xlab_v17.upd l10n/promax17_l10n.json
 python3 -m unittest discover -s tests
 ```
 
-门禁通过才会写出文件。XLAB 15 把数据文件换成 `l10n/promax13_l10n.json`，XLAB 14 换成 `l10n/promax12_l10n.json`。测试要三个基础包都在；另有 5 项用更早期试验的升级包，仓库里没有，会报找不到文件。XLAB 13 及以前的胶片风格还要把 [spektrafilm](https://github.com/andreavolpato/spektrafilm) 克隆到 `third_party/spektrafilm`。
+门禁通过才会写出文件。XLAB 16 把数据文件换成 `l10n/promax16_l10n.json`，XLAB 15 换成 `l10n/promax13_l10n.json`，XLAB 14 换成 `l10n/promax12_l10n.json`。测试要三个基础包都在；另有 5 项用更早期试验的升级包，仓库里没有，会报找不到文件。XLAB 13 及以前的胶片风格还要把 [spektrafilm](https://github.com/andreavolpato/spektrafilm) 克隆到 `third_party/spektrafilm`。
 
 写卡（卡要 FAT32、根目录没有别的升级文件）：
 
 ```bash
-python3 scripts/m9_card_prep.py upd output/m9_v1216_promax13_xlab_v16.upd --volume /Volumes/卡名
+python3 scripts/m9_card_prep.py upd output/m9_v1216_promax13_xlab_v17.upd --volume /Volumes/卡名
 ```
 
 ## 刷前门禁

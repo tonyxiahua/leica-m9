@@ -967,6 +967,13 @@ class GateBase13(unittest.TestCase):
         b6 = mt.apply(b4)
         return b0, b4, b6, m9_about.apply(b6)
 
+    V17 = "XLAB 17：页图标、关于页、白平衡列表、INFO 图标"
+
+    def stage17(self):
+        import m9_v17
+        b0, _b4, _b6, b7 = self.stages16()
+        return b0, b7, m9_v17.apply(b7, "17")
+
     def test_base_itself_passes(self):
         r = gate(Path(self.base.path), legacy=True)
         self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
@@ -1000,9 +1007,10 @@ class GateBase13(unittest.TestCase):
         b0, b1, b2, b3, b4, b5 = self.stages()
         _b0, _b4, b6, b7 = self.stages16()
         order = [self.OFF, "INFO 页标题跟随语言", "INFO 页左下卡片显示 ISO", "INFO 页曝光指示", "主菜单分组重排",
-                 "菜单分类页", "XLAB FILM 关于页"]
+                 "菜单分类页", "XLAB FILM 关于页", self.V17]
         self.assertEqual(list(self.sets), order)
-        for name, (a, b) in zip(order, [(b0, b1), (b1, b2), (b2, b3), (b3, b4), (b4, b5), (b4, b6), (b6, b7)]):
+        b8 = self.stage17()[2]
+        for name, (a, b) in zip(order, [(b0, b1), (b1, b2), (b2, b3), (b3, b4), (b4, b5), (b4, b6), (b6, b7), (b7, b8)]):
             for p in self.sets[name]["patches"]:
                 o, n = int(p["addr"], 16) - 0x20000, len(p["new"]) // 2
                 self.assertEqual(b[o:o + n].hex(), p["new"], (name, p["addr"]))
@@ -1164,6 +1172,132 @@ class GateBase13(unittest.TestCase):
             o = int(q["addr"], 16) - 0x20000
             lone[o:o + len(q["new"]) // 2] = bytes.fromhex(q["new"])
         self.assertEqual(variant("pm13_x16_lone", lone)["verdict"], "FAIL")
+
+    # ---- XLAB 17: page icons, new about page, white balance list, INFO icons ----
+    def test_v17_rooms_and_patches(self):
+        import m9_menu_tabs as mt
+        import m9_v17 as v
+        b0, b7, b8 = self.stage17()
+        with self.assertRaises(AssertionError):                                  # needs XLAB 16's menu and about page
+            v.apply(b0, "17")
+        ps = v.patches(b7, "17")
+        cov = set()
+        for q in ps:
+            cov.update(range(q["addr"], q["addr"] + len(q["new"])))
+        diff = {0x20000 + i for i in range(len(b7)) if b7[i] != b8[i]}
+        self.assertTrue(diff <= cov)
+        # nothing is written outside the rooms and the listed sites
+        rooms = [(v.RA, v.RA_END), (v.RE, v.RE_END), (v.RB, v.RB_END), (v.OB, v.OB_END), (v.OT, v.OT_END), (v.OL, v.OL_END)]
+        sites = [v.RA_TEST + 10, v.RE_TEST + 10, v.T_X_SITE, v.T_BARS_SITE, v.AB_BODY, v.DISP_HEAD, v.IB_ICON,
+                 v.info_tail(b7)] + v.WB_REFS
+        for q in ps:
+            a, e = q["addr"], q["addr"] + len(q["new"])
+            self.assertTrue(any(lo <= a and e <= hi for lo, hi in rooms) or a in sites, hex(a))
+        # the two branches into the dead bodies are gone, so no path leads into RA and RE
+        self.assertEqual(b8[v.RA_TEST + 10 - 0x20000:v.RA_TEST + 12 - 0x20000], bytes(2))
+        self.assertEqual(b8[v.RE_TEST + 10 - 0x20000:v.RE_TEST + 12 - 0x20000], bytes(2))
+        self.assertEqual(mt._refs(b7, v.RA, v.RA_END), [])
+        # every 32-bit table the new code reads is 4-aligned (a misaligned read is an exception on this CPU)
+        lay, _regs = v.assemble(b7, "17")
+        for name in ("wb_tab", "pal", "digits", "icon_tab"):
+            self.assertEqual(lay["pos"][name] % 4, 0, name)
+        tab = lay["pos"]["icon_tab"] - 0x20000
+        icons = __import__("m9_icons").load()
+        for i, name in enumerate(v.PAGE_ICONS):
+            ptr = struct.unpack_from("<I", b8, tab + 4 * i)[0]
+            self.assertEqual(b8[ptr - 0x20000:ptr - 0x20000 + 64], icons[name], name)
+        # the wordmark of XLAB 16 is still where the new page reads it
+        w, h, data = __import__("m9_about").wordmark()
+        self.assertEqual(b8[lay["wm_data"] - 0x20000:lay["wm_data"] - 0x20000 + len(data)], data)
+        self.assertEqual(v.digits("17")[:2], struct.pack("<H", 9))               # "1" 3 columns, gap, "7" 5 columns
+        self.assertLessEqual(20 + lay["wm"][0], 300)
+
+    def test_v17_white_balance_list(self):
+        import m9_menu_tabs as mt
+        import m9_v17 as v
+        _b0, b7, b8 = self.stage17()
+        lay, _regs = v.assemble(b7, "17")
+        new = lay["pos"]["wb_tab"]
+        rows = v._opts(b8, new, len(v.WB_ORDER))
+        self.assertEqual([mt._cstr(b8, r[0]) for r in rows[:-1]],
+                         ["Daylight", "3100 K", "Kelvin setting", "Auto", "Tungsten", "Fluorescent 1", "Fluorescent 2",
+                          "Flash", "Cloudy", "Shade", "Manual"])
+        self.assertEqual([r[1] for r in rows[:-1]], [4, 10, 9, 0, 1, 2, 3, 5, 6, 7, 8])
+        self.assertEqual(rows[-1], (0, 0, 0, 0, 0))
+        old = {r[1]: r for r in v._opts(b7, v.WB_TAB, v.WB_N)[:-1]}
+        for r in rows[:-1]:
+            if r[1] != v.WB_NEW:
+                self.assertEqual(r, old[r[1]])                                   # the ten stock entries, moved only
+        self.assertEqual(rows[1][2:], (0, 0x100, 0))                             # no sub-editor: a plain choice
+        kel = v._opts(b8, v.K_TAB, v.K_N)
+        self.assertEqual(kel[11][0], rows[1][0])                                 # its label is the Kelvin list's "3100 K"
+        # no pointer to the old list is left outside the dead table in RB (now overwritten)
+        self.assertEqual(mt._refs(b8, v.WB_TAB, v.WB_TAB + 4), [])
+        # the list sits at the start of RB, where fp_init (0xd202e, no caller since XLAB 16) still loads its address
+        self.assertEqual(sorted(a for a, _t in mt._refs(b8, new, new + 4)), sorted(v.WB_REFS + [0xD202E]))
+        self.assertEqual(mt._refs(b8, v.FP_INIT, v.FP_INIT_END), [])
+        self.assertEqual(b8[v.WB_TAB - 0x20000:v.WB_TAB - 0x20000 + 220], b7[v.WB_TAB - 0x20000:v.WB_TAB - 0x20000 + 220])
+
+    def test_xlab17_package(self):
+        import m9_menu_tabs as mt
+        import m9_promax_l10n as l10n
+        import m9_trans_tool as tt
+        import m9_v17 as v
+        st, base, data = l10n.load_inputs(LAB / "l10n" / "promax17_l10n.json")
+        dec, trans, _log = l10n.make(st, base, data)
+        p = TMP / "pm13_xlab17.upd"
+        p.write_bytes(g.seal_upd(dec, ST.key))
+        r = gate(p, legacy=True)
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+        self.assertEqual((r["reference"], r["level"]), ("promax_v1.3", "L3"))
+        self.assertEqual(sorted(r["changed"]), ["BF547", "GUI/TRANS"])
+        self.assertEqual(r["sha256"][:8], "0c19c56d")
+        # every page title, as the package shows it, fits between the icon and the page marks
+        f1 = g._font_map(self.base.leaf("GUI/FONT1"))
+        self.assertEqual(v.TITLE_MAX_PX, 144)
+        langs = {x["name"]: {q["src"]: q["dst"] for q in x["pairs"]} for x in tt.parse_trans(trans)["languages"]
+                 if isinstance(x, dict) and x.get("pairs")}
+        self.assertEqual(len(langs), 8)
+        for lang, pairs in langs.items():
+            for t, _rows in mt.PAGES:
+                text = pairs.get(t, t)
+                self.assertTrue(all(ord(c) in f1 for c in text), (lang, text))
+                self.assertLessEqual(sum(f1[ord(c)] for c in text), v.TITLE_MAX_PX, (lang, text))
+        for lang in ("zh_s.qm", "zh.qm"):                                        # four characters each
+            self.assertEqual([len(langs[lang][t]) for t, _rows in mt.PAGES], [4] * 8, lang)
+
+    def test_xlab17_refuses_changed_or_lone(self):
+        import m9_promax_l10n as l10n
+        import m9_v17 as v
+        b0, b7, b8 = self.stage17()
+        st, base, data = l10n.load_inputs(LAB / "l10n" / "promax17_l10n.json")
+        with self.assertRaises(SystemExit):                                      # not without XLAB 16's about page
+            l10n.make(st, base, dict(data, _bf547_about=False))
+
+        def variant(name, bf):
+            tree = l10n.parse_wad(self.base.dec)
+            l10n.set_leaf(tree, "BF547", bytes(bf))
+            q = TMP / f"{name}.upd"
+            q.write_bytes(g.seal_upd(l10n.build_wad(tree), ST.key))
+            return gate(q, legacy=True)
+
+        self.assertEqual(variant("pm13_x17_code_only", b8)["verdict"], "PASS")
+        for name, addr in (("code", v.RA + 40), ("icon", v.OL + 10), ("wbtab", v.RB + 24), ("disp", v.DISP_HEAD + 2)):
+            bad = bytearray(b8)
+            bad[addr - 0x20000] ^= 0x01
+            self.assertEqual(variant("pm13_x17_" + name, bad)["verdict"], "FAIL", name)
+        lone = bytearray(b0)                                                     # the XLAB 17 set on the bare base
+        for q in self.sets[self.V17]["patches"]:
+            o = int(q["addr"], 16) - 0x20000
+            lone[o:o + len(q["new"]) // 2] = bytes.fromhex(q["new"])
+        self.assertEqual(variant("pm13_x17_lone", lone)["verdict"], "FAIL")
+
+    def test_xlab16_unchanged(self):
+        import hashlib
+        import m9_promax_l10n as l10n
+        st, base, data = l10n.load_inputs(LAB / "l10n" / "promax16_l10n.json")
+        dec, _t, _l = l10n.make(st, base, data)
+        self.assertEqual(hashlib.sha256(g.seal_upd(dec, ST.key)).hexdigest()[:8], "f197316e")
 
     def test_xlab14_unchanged(self):
         import hashlib
