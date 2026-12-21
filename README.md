@@ -60,7 +60,7 @@
 
 | 版本 | 基础 | 相对上一版 | 状态 |
 |---|---|---|---|
-| **XLAB 17** | Pro Max v1.3 | 页名四个字加图标；新关于页；白平衡列表重排，加 3100 K；INFO 页显示白平衡和胶片设置 | 模拟器全部通过，**还没有实机报告** |
+| **XLAB 17** | Pro Max v1.3 | 页名四个字加图标；新关于页；白平衡列表重排，加 3100 K；INFO 页显示白平衡和胶片设置 | 模拟器全部通过，**还没有实机报告** · [Release](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-17) |
 | **XLAB 16** | Pro Max v1.3 | 分类菜单；XLAB FILM 关于页 | 模拟器全部通过，没有实机报告 |
 | **XLAB 15** | Pro Max v1.3 | 收进上游 v1.3 的动态范围优化、胶片模拟 | 已刷进一台 M9，功能正常（2026-12-20） |
 | **XLAB 14** | Pro Max v1.2 | 基础换成上游 v1.2；主菜单排成五组 | 已刷，功能正常（2026-12-14）· [Release](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-14) |
@@ -70,7 +70,7 @@
 
 ## 下载与安装
 
-Release 里现在是 **[XLAB 14](https://github.com/tonyxiahua/leica-m9/releases/download/xlab-14/M9-1_216.UPD)**（`M9-1_216.UPD`，SHA-256 `d449c380…e012a`）。XLAB 17 的 Release 等实机确认后公开；XLAB 15 / 16 没有发 Release。这几版都可以用自己下载的官方 1.216 [在本机生成](xlab/README.md#自己生成)，结果应当和记录的 SHA-256 逐字节相同。
+最新的是 **[XLAB 17](https://github.com/tonyxiahua/leica-m9/releases/download/xlab-17/M9-1_216.UPD)**（`M9-1_216.UPD`，SHA-256 `0c19c56d…9306`，[发布说明](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-17)）：模拟器里全部通过，**还没有实机报告**。想用实机确认过的版本，取 [XLAB 14](https://github.com/tonyxiahua/leica-m9/releases/download/xlab-14/M9-1_216.UPD)（SHA-256 `d449c380…e012a`）。XLAB 15 / 16 没有发 Release，可以用自己下载的官方 1.216 [在本机生成](xlab/README.md#自己生成)，结果应当和记录的 SHA-256 逐字节相同。
 
 1. MENU →「固件」先确认是 1.216（或 Pro Max / 更早的 XLAB），不是就先刷一次徕卡官方 1.216。
 2. `M9-1_216.UPD` 放到 SD 卡（FAT32）根目录，**文件名不要改**，卡上只放这一个 `.UPD`。
