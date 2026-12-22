@@ -2,12 +2,12 @@
 """Register Pro Max v1.3 as a base in the safety policy, with the five BF547 patch sets XLAB 15 uses,
 made by the XLAB scripts themselves on the v1.3 main program (as XLAB 14's were on v1.2).
 
-    python3 scripts/m9_register_v13.py [EVIDENCE_FILE [EVIDENCE_FILE_16 [EVIDENCE_FILE_17]]]
+    python3 scripts/m9_register_v13.py [EVIDENCE_FILE [EVIDENCE_FILE_16 [EVIDENCE_FILE_17 [EVIDENCE_FILE_18]]]]
 
 The evidence text of the patch sets comes from EVIDENCE_FILE (UTF-8) if given; that of the two XLAB 16 sets
 (category pages, about page; scripts/m9_menu_tabs.py, scripts/m9_about.py) from EVIDENCE_FILE_16. Re-running replaces the
 promax_v1.3 entry (a set's evidence already on record stays unless its file is given; pass "-" as EVIDENCE_FILE to give
-only EVIDENCE_FILE_16, "-" for both to give only EVIDENCE_FILE_17); the other bases are left alone.
+only EVIDENCE_FILE_16, "-" for both to give only EVIDENCE_FILE_17, and so on); the other bases are left alone.
 The XLAB 17 set (scripts/m9_v17.py) writes inside patches of three earlier sets (INFO draw, category pages, about page);
 where it does, its registered patch covers the whole earlier patch, as the gate asks.
 """
@@ -29,6 +29,11 @@ I18N, ISO, METER, MENU = "INFO 页标题跟随语言", "INFO 页左下卡片显�
 TABS, ABOUT = "菜单分类页", "XLAB FILM 关于页"
 V17 = "XLAB 17：页图标、关于页、白平衡列表、INFO 图标"
 V17_VERSION = "17"
+V18 = "XLAB 18：白平衡列表改成日光、白炽灯在前，去掉 3100 K"
+V18_VERSION = "18"
+V19 = "XLAB 19：关于页加二维码"
+V19_VERSION = "19"
+V19_DATA = Path(__file__).resolve().parent.parent / "l10n" / "promax19_l10n.json"      # its "_qr_url" is the code's address
 EV16 = "2026-12-20 静态核对（脚本断言、新代码逐条反汇编比对）；模拟器、实机未验证。"
 NOTE_TABS = ("scripts/m9_menu_tabs.py（XLAB 16）：MENU 分成八页（色彩、画质设置、胶片模拟、曝光、拍摄、显示与存储、相机、维护），"
              "标题栏左边写页名、右边八个小格标出当前页，左右键换页（到头绕回），上下键和 SET 不变，RIGHT 不再打开选项。"
@@ -67,6 +72,23 @@ NOTE_V17 = ("scripts/m9_v17.py（XLAB 17），在 XLAB 16 的主程序上再改�
             "以及 XLAB 16 关于页被新版式取代后空出来的三段：旧绘制例程余下的 0xa5756–0xa57e6、文字和卡片表 0xd3f4c–0xd3fd8、logo 例程的头 64 字节 "
             "0xcabac–0xcabec（后面的字标位图继续用）。scripts/m9_v17.py 的 check 逐项断言“没有别处指进来”。"
             "本组改到「INFO 页曝光指示」「菜单分类页」「XLAB FILM 关于页」登记过的补丁内部，凡是这样的地方，本组登记的补丁都把那一整段盖住。")
+NOTE_V18 = ("scripts/m9_v17.py 的 WB_ORDER18（XLAB 18），叠在「XLAB 17」之上，只改它放在 0x42338 的那一段数据："
+            "白平衡列表改成 10 项——日光、白炽灯、色温设定、自动、荧光灯 1、荧光灯 2、闪光灯、阴天、阴影、手动，都是原厂的十个表项，只调换先后，"
+            "没有“3100 K”那一项（机主用过 XLAB 17 后说明：他要的是相机自带的白炽灯预设）；关于页的点阵版本数字改成 18。"
+            "列表仍在原处、仍占 12 条记录的位置（多出的一条填 0），后面的调色板、数字点阵、文字和图标都不挪动，程序一个字节不改。"
+            "XLAB 17 的 wb_disp 和图标前置段照旧留着，列表里不再有取值 10，它们不会再被触发。"
+            "按门禁的规则，本组登记的补丁盖住「XLAB 17」登记的那一整段（0x42338 起 360 字节）。")
+
+
+NOTE_V19 = ("scripts/m9_v17.py 带 qr 参数（XLAB 19），叠在「XLAB 17」之上，内容是 XLAB 18 的白平衡列表再加关于页的二维码："
+            "关于页横线下面左边画一块 132 像素见方的白底，里面是 29×29 格、每格 4 像素的二维码（内容是 l10n/promax19_l10n.json 的 _qr_url，"
+            "scripts/m9_qr.py 生成，纠错级别 M），“XLAB Version”挪到右边数字上方，红色短线挪到版本数字下面。版本数字和二维码用同一个例程 dots 画，它取代数字原来自己的循环。"
+            "为腾地方：INFO 页的小例程 ie_num 从 0xd4f1c 那一段挪到 0xca84e 那一段，“曝光设置”页的图标从 0xca84e 那一段挪到"
+            "原厂白平衡列表原来的位置 0xe7aa8–0xe7b84（数据：二维码的描述 132 字节 + 图标 64 字节；这里不放程序）。那张原厂列表自 XLAB 17 起"
+            "已没有任何指针指向它（四处指针都改指新列表），m9_v17.check 逐字扫描确认没有别的字指进它的任何位置。"
+            "白平衡列表与 XLAB 18 相同（日光、白炽灯、色温设定、自动……），只占 11 条记录的位置。"
+            "按门禁的规则，本组登记的补丁盖住「XLAB 17」登记的 0xca84e、0xd4f1c、0x42338、0xa5756 四整段；"
+            "包里「XLAB 18」那一套因此不单独成立（它的那一段由本组接管）。")
 
 
 def stages(b0: bytes) -> list[bytes]:
@@ -83,7 +105,13 @@ def stages(b0: bytes) -> list[bytes]:
     b6 = tabs.apply(b4)
     b7 = m9_about.apply(b6)
     import m9_v17
-    return [b0, b1, b2, b3, b4, mo.apply(b4), b6, b7, m9_v17.apply(b7, V17_VERSION)]
+    return [b0, b1, b2, b3, b4, mo.apply(b4), b6, b7, m9_v17.apply(b7, V17_VERSION),
+            m9_v17.apply(b7, V18_VERSION, m9_v17.WB_ORDER18),
+            m9_v17.apply(b7, V19_VERSION, m9_v17.WB_ORDER18, qr_url())]
+
+
+def qr_url() -> str:
+    return json.load(open(V19_DATA, encoding="utf-8"))["_qr_url"]
 
 
 def cover(own: list[tuple[int, int]], earlier: list[tuple[int, int]]) -> list[tuple[int, int]]:
@@ -129,7 +157,7 @@ def patch_list(b0: bytes, before: bytes, after: bytes, spans: list[tuple[int, in
 
 
 def main() -> int:
-    for k in (1, 2):
+    for k in (1, 2, 3, 4, 5):
         if len(sys.argv) > k and sys.argv[k] == "-":
             sys.argv[k] = ""
     evidence = (Path(sys.argv[1]).read_text(encoding="utf-8").strip() if len(sys.argv) > 1 and sys.argv[1] else
@@ -171,8 +199,17 @@ def main() -> int:
         }
         own17 = [(q["addr"], len(q["new"])) for q in __import__("m9_v17").patches(s[7], V17_VERSION)]
         spans[V17] = cover(own17, spans[METER] + spans[TABS] + spans[ABOUT])
+        spans[V18] = cover([(B + o, n) for o, n in diff_runs(s[8], s[9], 0)], spans[V17])
+        assert spans[V18] == [x for x in spans[V17] if x[0] == __import__("m9_v17").RB], spans[V18]
         order = [(OFF, 0, 1, []), (I18N, 1, 2, [OFF]), (ISO, 2, 3, [I18N]), (METER, 3, 4, [OFF, I18N, ISO]), (MENU, 4, 5, []),
-                 (TABS, 4, 6, [OFF]), (ABOUT, 6, 7, [OFF]), (V17, 7, 8, [OFF, METER, TABS, ABOUT])]
+                 (TABS, 4, 6, [OFF]), (ABOUT, 6, 7, [OFF]), (V17, 7, 8, [OFF, METER, TABS, ABOUT]),
+                 (V18, 8, 9, [V17]), (V19, 9, 10, [V17])]
+        v17m = __import__("m9_v17")
+        own19 = [(q["addr"], len(q["new"])) for q in v17m.patches(s[7], V19_VERSION, v17m.WB_ORDER18, qr_url())
+                 if s[9][q["addr"] - B:q["addr"] - B + len(q["new"])] != q["new"]]
+        spans[V19] = cover(own19, spans[V17])
+        assert len(spans[V19]) == 5 and all(any(a <= r < a + n for a, n in spans[V19])
+                                            for r in (v17m.RA, v17m.RE, v17m.RB, v17m.OB, v17m.RW)), spans[V19]
         notes = {
             OFF: ("scripts/m9_base12.py（v1.3）：与 v1.2 上同名补丁相同的三个槽（0xfcd08 / 0xfcd0c / 0xfcd20）改回 v1.0 的值；"
                   "v1.3 里这三个槽、上游 INFO 页布局的入口（0xcc9f0 / 0xcabac / 0xcca66）、卡片例程和它的三处调用都与 v1.2 逐字节相同，"
@@ -191,13 +228,18 @@ def main() -> int:
         notes[TABS] = NOTE_TABS
         notes[ABOUT] = NOTE_ABOUT
         notes[V17] = NOTE_V17
+        notes[V18] = NOTE_V18
+        notes[V19] = NOTE_V19
         ev16 = Path(sys.argv[2]).read_text(encoding="utf-8").strip() if len(sys.argv) > 2 and sys.argv[2] else EV16
-        ev17 = Path(sys.argv[3]).read_text(encoding="utf-8").strip() if len(sys.argv) > 3 else EV16
+        ev17 = Path(sys.argv[3]).read_text(encoding="utf-8").strip() if len(sys.argv) > 3 and sys.argv[3] else EV16
+        ev18 = Path(sys.argv[4]).read_text(encoding="utf-8").strip() if len(sys.argv) > 4 and sys.argv[4] else EV16
+        ev19 = Path(sys.argv[5]).read_text(encoding="utf-8").strip() if len(sys.argv) > 5 and sys.argv[5] else EV16
         sets = []
         for name, i, j, req in order:
             ps = patch_list(b0, s[i], s[j], spans[name])
-            ev = ev17 if name == V17 else ev16 if name in (TABS, ABOUT) else evidence
-            given = (len(sys.argv) > 3 if name == V17 else len(sys.argv) > 2 and sys.argv[2] if name in (TABS, ABOUT)
+            ev = ev19 if name == V19 else ev18 if name == V18 else ev17 if name == V17 else ev16 if name in (TABS, ABOUT) else evidence
+            given = (len(sys.argv) > 5 and sys.argv[5] if name == V19 else len(sys.argv) > 4 and sys.argv[4] if name == V18 else len(sys.argv) > 3 and sys.argv[3] if name == V17
+                     else len(sys.argv) > 2 and sys.argv[2] if name in (TABS, ABOUT)
                      else len(sys.argv) > 1 and sys.argv[1])
             if name in kept and not given:
                 ev = kept[name]

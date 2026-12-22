@@ -18,11 +18,11 @@
 </tr>
 <tr>
 <td width="50%"><img src="xlab/emu_lab/shots/demo_wb.gif" alt="白平衡列表，以及 INFO 页上的白平衡、胶片、颗粒图标" width="100%"></td>
-<td width="50%"><img src="xlab/emu_lab/shots/v17_about_zh_s.png" alt="XLAB 17 的关于页" width="100%"></td>
+<td width="50%"><img src="xlab/emu_lab/shots/v19_about_zh_s.png" alt="XLAB 19 的关于页，左边是二维码" width="100%"></td>
 </tr>
 <tr>
-<td><sub><b>白平衡和胶片设置上 INFO 页</b>（XLAB 17）</sub></td>
-<td><sub><b>关于页</b>（XLAB 17）</sub></td>
+<td><sub><b>白平衡和胶片设置上 INFO 页</b>（录自 XLAB 17；XLAB 19 的列表顺序见下文）</sub></td>
+<td><sub><b>关于页</b>：扫码打开 <a href="https://xlabfilm.com/support/leica-m9">xlabfilm.com/support/leica-m9</a>（XLAB 19）</sub></td>
 </tr>
 </table>
 
@@ -30,7 +30,8 @@
 |---|---|---|
 | **MENU** | 一张三十行上下的长表，一行一行滚 | **八个分类页**：顶栏左边是图标和四个字的页名，右边八个小格标出位置，左右键换页；每页最多 6 行，不用滚屏 |
 | **INFO 页** | 原厂版式 / 卡片 | **点阵数字四行**：快门、ISO、镜头、电池和剩余张数，黑 / 红 / 灰三色；ISO 一行用图标标出**白平衡、胶片风格、颗粒** |
-| **白平衡** | 自动排第一，色温要进二级页一格一格调 | 列表改成**日光、3100 K、色温设定**在最前；“3100 K”一步到位 |
+| **白平衡** | 自动排第一，日光排第五 | 列表改成**日光、白炽灯、色温设定**在最前（XLAB 19） |
+| **关于页** | “固件”一行只写版本号 | “固件”一行打开**关于页**：字标、点阵版本号和**二维码**，扫码打开支持页（XLAB 19） |
 | **曝光指示** | 只在取景器里 | 手动曝光时 INFO 页上也有 **▶ ● ◀**，和取景器同一套算法，每秒读约 6 次测光值 |
 | **界面语言** | Pro Max 的新功能只有中文 | **九种语言全译**，新增的每一条都按该语言的字宽量过；修了原厂中文的错字 |
 | **上机之前** | — | **刷前门禁**只放行逐字节登记过的改动；每一版先在模拟器里用相机自己的升级程序装上、逐页检查、刷回原厂 |
@@ -48,11 +49,11 @@
 | 相机设置 | 自动关机、提示音、日期、时间、语言 |
 | 系统维护 | 传感器清洁、坏点屏蔽、恢复出厂、固件（打开关于页） |
 
-<p align="center"><img src="xlab/emu_lab/shots/v17_pages.png" alt="XLAB 17 的八个分类页" width="100%"></p>
+<p align="center"><img src="xlab/emu_lab/shots/v19_pages.png" alt="XLAB 19 的八个分类页" width="100%"></p>
 
-白平衡列表（SET 菜单第一行）：日光、3100 K、色温设定、自动、白炽灯、荧光灯 1、荧光灯 2、闪光灯、阴天、阴影、手动。“3100 K”把色温直接设成 3100 K，相机里存的是“色温设定”；别的数值（2000–13100 K）在“色温设定”里调。
+白平衡列表（SET 菜单第一行，XLAB 19）：日光、白炽灯、色温设定、自动、荧光灯 1、荧光灯 2、闪光灯、阴天、阴影、手动，共十项，都是原厂的项，只调换了先后。色温（2000–13100 K）在“色温设定”里调。XLAB 17 列表里的“3100 K”在 XLAB 19 取消了。
 
-<p align="center"><img src="xlab/emu_lab/shots/v17_info_wb.png" alt="每一种白平衡在 INFO 页上的图标" width="100%"></p>
+<p align="center"><img src="xlab/emu_lab/shots/v19_info_wb.png" alt="每一种白平衡在 INFO 页上的图标" width="100%"></p>
 
 截图都来自上游自带的模拟器，它跑的是真固件。
 
@@ -60,6 +61,7 @@
 
 | 版本 | 基础 | 相对上一版 | 状态 |
 |---|---|---|---|
+| **XLAB 19** | Pro Max v1.3 | 关于页加二维码，扫码打开支持页；白平衡列表改成日光、白炽灯在前，去掉 3100 K | 已刷进一台 M9（2026-12-22）· [Release](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-19) |
 | **XLAB 17** | Pro Max v1.3 | 页名四个字加图标；新关于页；白平衡列表重排，加 3100 K；INFO 页显示白平衡和胶片设置 | 已刷进一台 M9，功能正常（2026-12-20）· [Release](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-17) |
 | **XLAB 16** | Pro Max v1.3 | 分类菜单；XLAB FILM 关于页 | 模拟器全部通过，没有实机报告 |
 | **XLAB 15** | Pro Max v1.3 | 收进上游 v1.3 的动态范围优化、胶片模拟 | 已刷进一台 M9，功能正常（2026-12-20） |
@@ -70,7 +72,7 @@
 
 ## 下载与安装
 
-最新的是 **[XLAB 17](https://github.com/tonyxiahua/leica-m9/releases/download/xlab-17/M9-1_216.UPD)**（`M9-1_216.UPD`，SHA-256 `0c19c56d…9306`，[发布说明](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-17)）：已刷进一台 M9，功能正常。基于 Pro Max v1.2 的旧版是 [XLAB 14](https://github.com/tonyxiahua/leica-m9/releases/download/xlab-14/M9-1_216.UPD)（SHA-256 `d449c380…e012a`）。XLAB 15 / 16 没有发 Release，可以用自己下载的官方 1.216 [在本机生成](xlab/README.md#自己生成)，结果应当和记录的 SHA-256 逐字节相同。
+最新的是 **[XLAB 19](https://github.com/tonyxiahua/leica-m9/releases/download/xlab-19/M9-1_216.UPD)**（`M9-1_216.UPD`，SHA-256 `d7200f1b…c4fd`，[发布说明](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-19)）：已刷进一台 M9。上一版是 [XLAB 17](https://github.com/tonyxiahua/leica-m9/releases/download/xlab-17/M9-1_216.UPD)（SHA-256 `0c19c56d…9306`，白平衡列表里有“3100 K”，关于页没有二维码）。基于 Pro Max v1.2 的旧版是 [XLAB 14](https://github.com/tonyxiahua/leica-m9/releases/download/xlab-14/M9-1_216.UPD)（SHA-256 `d449c380…e012a`）。XLAB 15 / 16 / 18 没有发 Release，可以用自己下载的官方 1.216 [在本机生成](xlab/README.md#自己生成)，结果应当和记录的 SHA-256 逐字节相同。安装步骤和功能说明也在[支持页](https://xlabfilm.com/support/leica-m9)。
 
 1. MENU →「固件」先确认是 1.216（或 Pro Max / 更早的 XLAB），不是就先刷一次徕卡官方 1.216。
 2. `M9-1_216.UPD` 放到 SD 卡（FAT32）根目录，**文件名不要改**，卡上只放这一个 `.UPD`。

@@ -5,6 +5,7 @@ exposure. Start state: camera on, no menu open, interface zh_s (any language wor
 balance Auto, film look and grain off, ISO 160, SET menu cursor on its first row. It ends in the same state.
 
     python3 scripts/m9_emu_v17.py --mcu-info FILE --out emu_lab/shots/v17_wb
+    python3 scripts/m9_emu_v17.py --xlab 18 --mcu-info FILE --out emu_lab/shots/v18_wb     # XLAB 18's list (no "3100 K")
 
 The script cannot read the list's scroll position from the screen, so it counts key presses; look at the sheets it
 prints the names of (scripts/m9_emu_sheet.py) to see that every entry was the one meant.
@@ -17,10 +18,10 @@ from pathlib import Path
 
 LAB = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(LAB / "scripts"))
-from m9_emu_tabs import Tabs  # noqa: E402
+from m9_emu_tabs import Tabs, red  # noqa: E402
 
 NAMES = ["daylight", "3100k", "kelvin", "auto", "tungsten", "fluo1", "fluo2", "flash", "cloudy", "shade", "manual"]
-N = len(NAMES)
+NAMES18 = ["daylight", "tungsten", "kelvin", "auto", "fluo1", "fluo2", "flash", "cloudy", "shade", "manual"]
 I_PRESET, I_KELVIN, I_AUTO = 1, 2, 3
 K_3100, K_N = 11, 63                 # position of 3100 K in the Kelvin list; its length
 BV, TV = 1622, 1792                  # the fake controller's answer: ISO 160, 1/125 s exposed right
@@ -35,7 +36,10 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--from-kelvin", type=int, default=None, metavar="ENTRY",
                     help="skip the list and the presets; the white balance is on this entry of the list (0 = Daylight)")
+    ap.add_argument("--xlab", type=int, default=17, choices=(17, 18), help="which list the firmware has")
     a = ap.parse_args()
+    names = NAMES if a.xlab == 17 else NAMES18
+    N, preset = len(names), I_PRESET if a.xlab == 17 else None
     e = Tabs(a.port, a.out)
     shots = {}
 
@@ -64,9 +68,36 @@ def main() -> int:
         if not e.black():
             raise RuntimeError("the INFO page did not close")
 
+    def popup():
+        """the list is open: its cursor mark is a red bar at the popup's left edge (x = 166..172 of 320)"""
+        e.settle()
+        im = e.frame()
+        return im is not None and any(red(im.getpixel((x, y))) for x in range(166, 173) for y in range(4, 236, 2))
+
+    def set_row():
+        """row of the SET menu the cursor is on (its red bar is at the left edge), None when there is none"""
+        im = e.frame()
+        ys = [y for y in range(0, 240) for x in (3, 5, 7) if red(im.getpixel((x, y)))]
+        return None if not ys else int(sum(ys) / len(ys) // 40)
+
     def open_list():
+        """SET menu, then the white balance list. Every step is checked on the screen: a key press that comes while
+        the camera is still drawing is lost, and counting on it once changed other settings instead."""
         e.k("set"); time.sleep(1.2); e.settle()             # the SET menu, cursor on white balance
-        e.k("set"); time.sleep(1.0); e.settle()             # its list, cursor on the current entry
+        if e.black() or popup() or set_row() != 0:
+            raise RuntimeError(f"the SET menu is not open on its first row (row {set_row()})")
+        for _ in range(3):
+            e.k("set"); time.sleep(1.0)                     # its list, cursor on the current entry
+            if popup():
+                return
+        raise RuntimeError("the white balance list did not open")
+
+    def choose():
+        e.k("set"); time.sleep(1.2)
+        if popup():
+            raise RuntimeError("the list did not close")
+        if set_row() != 0:
+            raise RuntimeError("not on the white balance row any more")
 
     def iso(steps):
         """hold ISO, move by steps in the grid (positive: right / down), let go; the grid goes by itself"""
@@ -100,20 +131,20 @@ def main() -> int:
 
     # ---- every entry chosen once (the Kelvin editor last), then Auto again. Not "Manual": the camera then asks for
     # a picture of a white surface and waits for it, and the emulator has no sensor (only switching off ends it)
-    for i in [0, 1, 4, 5, 6, 7, 8, 9] if a.from_kelvin is None else []:
+    for i in [j for j in range(N - 1) if j not in (I_KELVIN, I_AUTO)] if a.from_kelvin is None else []:
         open_list()
         e.k("down", (i - cur) % N)
-        e.k("set"); time.sleep(1.2)
-        shot("set", f"s{i:02d}_{NAMES[i]}")
+        choose()
+        shot("set", f"s{i:02d}_{names[i]}")
         close_all()
-        info("info", f"i{i:02d}_{NAMES[i]}")
-        cur = I_KELVIN if i == I_PRESET else i               # stored as Kelvin: the list opens on "Kelvin setting" next time
+        info("info", f"i{i:02d}_{names[i]}")
+        cur = I_KELVIN if i == preset else i               # stored as Kelvin: the list opens on "Kelvin setting" next time
     open_list()
     if cur == I_KELVIN:
         raise RuntimeError("unexpected")
     e.k("down", (I_KELVIN - cur) % N)
-    e.k("set"); time.sleep(1.2); shot("kelvin", "k1_editor")  # still 3100 K from the preset
-    e.k("down", K_3100 + 1); shot("kelvin", "k2_highest")     # down to 2000 K, one more wraps to the highest
+    e.k("set"); time.sleep(1.2); shot("kelvin", "k1_editor")  # XLAB 17: still 3100 K from the preset
+    e.k("down", K_3100 + 1 if a.xlab == 17 else 3); shot("kelvin", "k2_highest")   # XLAB 17: to 2000 K, one more wraps to the highest
     e.k("set"); time.sleep(1.2); shot("kelvin", "k3_set_row")
     close_all()
     cur = I_KELVIN
@@ -149,7 +180,7 @@ def main() -> int:
     close_all()
     open_list()
     e.k("down", (I_AUTO - cur) % N)
-    e.k("set"); time.sleep(1.2); shot("set", "s03_auto")
+    choose(); shot("set", "s03_auto")
     close_all()
     info("info", "i03_auto")
     for g, files in shots.items():

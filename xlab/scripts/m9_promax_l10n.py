@@ -116,7 +116,7 @@ def load_inputs(path: Path = DATA):
     base = g.Base(next(b for b in pol["bases"] if b["id"] == bid), st.key)
     base.id = bid
     extra = {k: data[k] for k in ("_bf547_text", "_bf547_info_i18n", "_bf547_info_iso", "_bf547_info_grid", "_bf547_info_dots",
-                                   "_bf547_menu_order", "_bf547_menu_tabs", "_bf547_about", "_bf547_v17", "_film_looks")
+                                   "_bf547_menu_order", "_bf547_menu_tabs", "_bf547_about", "_bf547_v17", "_bf547_v18", "_qr_url", "_film_looks")
              if k in data}
     data = {k: v for k, v in data.items() if not k.startswith("_")}
     data.update(extra)
@@ -158,6 +158,8 @@ def _make(st, base, data):
     menu_tabs = data.pop("_bf547_menu_tabs", False)       # MENU in category pages (m9_menu_tabs, Pro Max v1.3)
     about = data.pop("_bf547_about", False)               # XLAB FILM about page (m9_about, Pro Max v1.3)
     v17 = data.pop("_bf547_v17", False)                   # XLAB 17: page icons, new about page, white balance list, INFO icons
+    v18 = data.pop("_bf547_v18", False)                   # XLAB 18: XLAB 17 with Daylight, Tungsten first and no "3100 K"
+    qr_url = data.pop("_qr_url", "")                      # XLAB 19: the address of the QR code on the about page
     film_looks = data.pop("_film_looks", True)
     pm = {"promax_v1.2": "v1.2", "promax_v1.3": "v1.3"}.get(getattr(base, "id", ""))   # XLAB on Pro Max v1.2 / v1.3
     v12 = pm is not None
@@ -214,7 +216,11 @@ def _make(st, base, data):
                 raise SystemExit("_bf547_v17 needs _bf547_menu_tabs, _bf547_about and _bf547_info_dots")
             import m9_v17
             ver = next(iter(slots.values()))["new"].split()[-1]      # "XLAB 17" -> "17", the number the about page shows
-            bf = m9_v17.apply(bf, ver)
+            if qr_url and not v18:
+                raise SystemExit("_qr_url needs _bf547_v18")
+            bf = m9_v17.apply(bf, ver, m9_v17.WB_ORDER18 if v18 else None, qr_url or None)
+        elif v18 or qr_url:
+            raise SystemExit("_bf547_v18 and _qr_url need _bf547_v17")
         set_leaf(tree, "BF547", bf)
     return build_wad(tree), trans, log
 

@@ -974,6 +974,21 @@ class GateBase13(unittest.TestCase):
         b0, _b4, _b6, b7 = self.stages16()
         return b0, b7, m9_v17.apply(b7, "17")
 
+    V18 = "XLAB 18：白平衡列表改成日光、白炽灯在前，去掉 3100 K"
+
+    def stage18(self):
+        import m9_v17
+        b0, b7, b8 = self.stage17()
+        return b0, b7, b8, m9_v17.apply(b7, "18", m9_v17.WB_ORDER18)
+
+    V19 = "XLAB 19：关于页加二维码"
+    QR19 = "https://xlabfilm.com/support/leica-m9"
+
+    def stage19(self):
+        import m9_v17
+        b0, b7, _b8, b9 = self.stage18()
+        return b0, b7, b9, m9_v17.apply(b7, "19", m9_v17.WB_ORDER18, self.QR19)
+
     def test_base_itself_passes(self):
         r = gate(Path(self.base.path), legacy=True)
         self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
@@ -1007,10 +1022,12 @@ class GateBase13(unittest.TestCase):
         b0, b1, b2, b3, b4, b5 = self.stages()
         _b0, _b4, b6, b7 = self.stages16()
         order = [self.OFF, "INFO 页标题跟随语言", "INFO 页左下卡片显示 ISO", "INFO 页曝光指示", "主菜单分组重排",
-                 "菜单分类页", "XLAB FILM 关于页", self.V17]
+                 "菜单分类页", "XLAB FILM 关于页", self.V17, self.V18, self.V19]
         self.assertEqual(list(self.sets), order)
-        b8 = self.stage17()[2]
-        for name, (a, b) in zip(order, [(b0, b1), (b1, b2), (b2, b3), (b3, b4), (b4, b5), (b4, b6), (b6, b7), (b7, b8)]):
+        b8, b9 = self.stage18()[2:]
+        b10 = self.stage19()[3]
+        for name, (a, b) in zip(order, [(b0, b1), (b1, b2), (b2, b3), (b3, b4), (b4, b5), (b4, b6), (b6, b7), (b7, b8), (b8, b9),
+                                        (b9, b10)]):
             for p in self.sets[name]["patches"]:
                 o, n = int(p["addr"], 16) - 0x20000, len(p["new"]) // 2
                 self.assertEqual(b[o:o + n].hex(), p["new"], (name, p["addr"]))
@@ -1291,6 +1308,181 @@ class GateBase13(unittest.TestCase):
             o = int(q["addr"], 16) - 0x20000
             lone[o:o + len(q["new"]) // 2] = bytes.fromhex(q["new"])
         self.assertEqual(variant("pm13_x17_lone", lone)["verdict"], "FAIL")
+
+    def test_v18_white_balance_list(self):
+        import m9_menu_tabs as mt
+        import m9_v17 as v
+        _b0, b7, b8, b9 = self.stage18()
+        diff = [i + 0x20000 for i in range(len(b8)) if b8[i] != b9[i]]
+        self.assertTrue(diff and v.RB <= diff[0] and diff[-1] < v.RB_END)        # nothing but data in RB differs from XLAB 17
+        lay17, _r = v.assemble(b7, "17")
+        lay, _r = v.assemble(b7, "18", v.WB_ORDER18)
+        self.assertEqual(lay["pos"], lay17["pos"])                               # nothing moved
+        new = lay["pos"]["wb_tab"]
+        rows = v._opts(b9, new, 10)
+        self.assertEqual([mt._cstr(b9, r[0]) for r in rows[:-1]],
+                         ["Daylight", "Tungsten", "Kelvin setting", "Auto", "Fluorescent 1", "Fluorescent 2",
+                          "Flash", "Cloudy", "Shade", "Manual"])
+        self.assertEqual(rows[-1], (0, 0, 0, 0, 0))
+        self.assertEqual(sorted(rows[:-1], key=lambda r: r[1]), v._opts(b7, v.WB_TAB, v.WB_N)[:-1])   # the ten stock entries
+        self.assertEqual(b9[new + 220 - 0x20000:new + v.WB_ROOM - 0x20000], bytes(20))                 # the spare record
+        self.assertEqual(sorted(a for a, _t in mt._refs(b9, new, new + 4)), sorted(v.WB_REFS + [0xD202E]))
+        d = lay["pos"]["digits"] - 0x20000
+        self.assertEqual(b9[d:d + 16], v.digits("18"))
+        p18 = self.sets[self.V18]["patches"]
+        self.assertEqual([(int(p["addr"], 16), len(p["new"]) // 2) for p in p18],
+                         [(int(p["addr"], 16), len(p["new"]) // 2) for p in self.sets[self.V17]["patches"] if int(p["addr"], 16) == v.RB])
+        self.assertEqual(self.sets[self.V18]["requires"], [self.V17])
+
+    def test_xlab18_package(self):
+        import m9_promax_l10n as l10n
+        st, base, data = l10n.load_inputs(LAB / "l10n" / "promax18_l10n.json")
+        dec, trans, _log = l10n.make(st, base, data)
+        p = TMP / "pm13_xlab18.upd"
+        p.write_bytes(g.seal_upd(dec, ST.key))
+        r = gate(p, legacy=True)
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+        self.assertEqual((r["reference"], r["level"]), ("promax_v1.3", "L3"))
+        self.assertEqual(sorted(r["changed"]), ["BF547", "GUI/TRANS"])
+        self.assertEqual(r["sha256"][:8], "2e53ea0c")
+        _s, _b, d17 = l10n.load_inputs(LAB / "l10n" / "promax17_l10n.json")
+        _dec17, trans17, _l = l10n.make(st, base, d17)
+        self.assertEqual(trans, trans17)                                         # the texts are XLAB 17's
+        with self.assertRaises(SystemExit):                                      # the list variant needs XLAB 17's patch
+            l10n.make(st, base, dict(data, _bf547_v17=False))
+
+    def test_xlab18_refuses_changed_or_lone(self):
+        import m9_promax_l10n as l10n
+        import m9_v17 as v
+        b0, _b7, b8, b9 = self.stage18()
+
+        def variant(name, bf):
+            tree = l10n.parse_wad(self.base.dec)
+            l10n.set_leaf(tree, "BF547", bytes(bf))
+            q = TMP / f"{name}.upd"
+            q.write_bytes(g.seal_upd(l10n.build_wad(tree), ST.key))
+            return gate(q, legacy=True)
+
+        self.assertEqual(variant("pm13_x18_code_only", b9)["verdict"], "PASS")
+        for name, addr in (("wbtab", v.RB + 24), ("spare", v.RB + 230), ("digits", v.RB + 0x102), ("code", v.RA + 40)):
+            bad = bytearray(b9)
+            bad[addr - 0x20000] ^= 0x01
+            self.assertEqual(variant("pm13_x18_" + name, bad)["verdict"], "FAIL", name)
+        lone = bytearray(b0)                                                     # the XLAB 18 list without XLAB 17
+        for q in self.sets[self.V18]["patches"]:
+            o = int(q["addr"], 16) - 0x20000
+            lone[o:o + len(q["new"]) // 2] = bytes.fromhex(q["new"])
+        self.assertEqual(variant("pm13_x18_lone", lone)["verdict"], "FAIL")
+        mixed = bytearray(b8)                                                    # XLAB 17 with half of XLAB 18's list
+        mixed[v.RB - 0x20000:v.RB - 0x20000 + 100] = b9[v.RB - 0x20000:v.RB - 0x20000 + 100]
+        self.assertEqual(variant("pm13_x18_mixed", mixed)["verdict"], "FAIL")
+
+    def test_qr_maker(self):
+        import shutil
+        import subprocess
+        import m9_qr
+        # Reed-Solomon: the worked example "HELLO WORLD", version 1-M
+        data = [32, 91, 11, 120, 209, 114, 220, 77, 67, 64, 236, 17, 236, 17, 236, 17]
+        self.assertEqual(m9_qr.rs(data, 10), [196, 35, 39, 119, 235, 215, 231, 226, 93, 23])
+        self.assertEqual(m9_qr._format_bits(0), 0b101010000010010)
+        self.assertEqual([len(m9_qr.matrix("x" * n)) for n in (14, 15, 26, 27, 42)], [21, 25, 25, 29, 29])
+        with self.assertRaises(ValueError):
+            m9_qr.matrix("x" * 43)
+        if shutil.which("swift"):                                                # a decoder that is not ours: macOS Vision
+            for k, text in enumerate((self.QR19, "HELLO", "https://xlabfilm.com/m9")):
+                q = TMP / f"qr{k}.png"
+                m9_qr.picture(m9_qr.matrix(text)).save(q)
+                out = subprocess.run(["swift", str(LAB / "scripts" / "m9_qr_read.swift"), str(q)], capture_output=True, text=True)
+                self.assertEqual(out.stdout.strip(), text, out.stderr[-300:])
+
+    def test_v19_about_qr(self):
+        import struct
+        import m9_menu_tabs as mt
+        import m9_qr
+        import m9_v17 as v
+        _b0, b7, b9, b10 = self.stage19()
+        lay, regs = v.assemble(b7, "19", v.WB_ORDER18, self.QR19)
+        pos = lay["pos"]
+        # the code as `dots` gets it: 29 x 29 modules of 4 px inside a white square of 132 px that ends on the number's bottom line
+        d = pos["qr"] - 0x20000
+        x, y, cols, rows, pitch, size, colour = struct.unpack_from("<6HI", b10, d)
+        self.assertEqual((x, y, cols, rows, pitch, size, colour), (28, 82, 29, 29, 4, 4, 0))
+        self.assertEqual(v.qr_side(self.QR19), 132)
+        self.assertEqual(y - v.QR_QUIET + 132, v.DOT_BOTTOM)
+        got = [[w >> c & 1 for c in range(cols)] for w in struct.unpack_from(f"<{rows}I", b10, d + 16)]
+        self.assertEqual(got, m9_qr.matrix(self.QR19))
+        # the number: same dots as XLAB 18's, clear of the square; a wider number gets smaller dots
+        n = pos["digits"] - 0x20000
+        self.assertEqual(struct.unpack_from("<6HI", b10, n), (176, v.DOT_Y, 9, 7, v.DOT_PITCH, v.DOT_SIZE, v.WHITE))
+        self.assertEqual(list(struct.unpack_from("<7I", b10, n + 16)), list(struct.unpack("<8H", v.digits("19"))[1:]))
+        left = v.QR_X + 132 + v.QR_GAP
+        for ver in ("20", "88", "100"[:2]):
+            x0, y0, c, r, pt, sz = struct.unpack_from("<6H", v.digits_desc(ver, left))
+            self.assertGreaterEqual(x0, left)
+            self.assertEqual((x0 + (c - 1) * pt + sz, y0 + (r - 1) * pt + sz), (300, v.DOT_BOTTOM))
+        # the new data room: the stock white balance list, which nothing points to any more; data only
+        self.assertEqual((v.RW, v.RW_END), (v.WB_TAB, v.WB_TAB + 220))
+        self.assertEqual(mt._refs(b10, v.RW, v.RW_END), [(a, t) for a, t in mt._refs(b10, v.RW, v.RW_END) if t in (pos["qr"], pos["i_exposure"])])
+        self.assertTrue(v.RW <= pos["qr"] and v.RW <= pos["i_exposure"] < v.RW_END)
+        self.assertEqual(b10[pos["i_exposure"] - 0x20000:][:64], lay["icons"]["exposure"])
+        self.assertTrue(all(not v.RW <= a < v.RW_END for a in lay["labels"].values()))        # no code label in it
+        for lo, hi, a in regs:
+            self.assertLessEqual(lo + len(a.code), hi)
+        # the white balance list is XLAB 18's
+        rows18 = v._opts(b9, v.RB, 10)
+        self.assertEqual(v._opts(b10, pos["wb_tab"], 10), rows18)
+        # what differs from XLAB 18: the two code rooms, the data in RB, the icon pointers, the new room
+        diff = [i + 0x20000 for i in range(len(b9)) if b9[i] != b10[i]]
+        rooms = [(v.RA, v.RA_END), (v.RE, v.RE_END), (v.RB, v.RB_END), (v.OB, v.OB_END), (v.RW, v.RW_END)]
+        self.assertTrue(all(any(lo <= a < hi for lo, hi in rooms) for a in diff))
+        self.assertEqual(self.sets[self.V19]["requires"], [self.V17])
+        with self.assertRaises(ValueError):                                      # an address too long for the page's room
+            v.apply(b7, "19", v.WB_ORDER18, "https://xlabfilm.com/" + "x" * 30)
+
+    def test_xlab19_package(self):
+        import json
+        import m9_promax_l10n as l10n
+        self.assertEqual(json.load(open(LAB / "l10n" / "promax19_l10n.json", encoding="utf-8"))["_qr_url"], self.QR19)
+        st, base, data = l10n.load_inputs(LAB / "l10n" / "promax19_l10n.json")
+        dec, trans, _log = l10n.make(st, base, data)
+        p = TMP / "pm13_xlab19.upd"
+        p.write_bytes(g.seal_upd(dec, ST.key))
+        r = gate(p, legacy=True)
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+        self.assertEqual((r["reference"], r["level"]), ("promax_v1.3", "L3"))
+        self.assertEqual(sorted(r["changed"]), ["BF547", "GUI/TRANS"])
+        self.assertEqual(r["sha256"][:8], "d7200f1b")
+        _s, _b, d17 = l10n.load_inputs(LAB / "l10n" / "promax17_l10n.json")
+        _dec17, trans17, _l = l10n.make(st, base, d17)
+        self.assertEqual(trans, trans17)                                         # the texts are XLAB 17's
+        with self.assertRaises(SystemExit):                                      # the code needs XLAB 18's list
+            l10n.make(st, base, dict(data, _bf547_v18=False))
+
+    def test_xlab19_refuses_changed_or_lone(self):
+        import m9_promax_l10n as l10n
+        import m9_v17 as v
+        b0, _b7, b9, b10 = self.stage19()
+
+        def variant(name, bf):
+            tree = l10n.parse_wad(self.base.dec)
+            l10n.set_leaf(tree, "BF547", bytes(bf))
+            q = TMP / f"{name}.upd"
+            q.write_bytes(g.seal_upd(l10n.build_wad(tree), ST.key))
+            return gate(q, legacy=True)
+
+        self.assertEqual(variant("pm13_x19_code_only", b10)["verdict"], "PASS")
+        for name, addr in (("qr", v.RW + 40), ("icon", v.RW + 150), ("dots", v.RE_END - 20), ("main", v.RA + 40), ("list", v.RB + 24)):
+            bad = bytearray(b10)
+            bad[addr - 0x20000] ^= 0x01
+            self.assertEqual(variant("pm13_x19_" + name, bad)["verdict"], "FAIL", name)
+        lone = bytearray(b0)                                                     # the XLAB 19 set without XLAB 17
+        for q in self.sets[self.V19]["patches"]:
+            o = int(q["addr"], 16) - 0x20000
+            lone[o:o + len(q["new"]) // 2] = bytes.fromhex(q["new"])
+        self.assertEqual(variant("pm13_x19_lone", lone)["verdict"], "FAIL")
+        mixed = bytearray(b9)                                                    # XLAB 18 with XLAB 19's data room only
+        mixed[v.RW - 0x20000:v.RW_END - 0x20000] = b10[v.RW - 0x20000:v.RW_END - 0x20000]
+        self.assertEqual(variant("pm13_x19_mixed", mixed)["verdict"], "FAIL")
 
     def test_xlab16_unchanged(self):
         import hashlib

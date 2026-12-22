@@ -20,11 +20,15 @@
 | **XLAB 15** | 2026-12-20 | v1.3 | 上游 v1.3 的动态范围优化、胶片模拟、画质设置全收；沿用 XLAB 的点阵 INFO 页 | 已刷，功能正常（没有逐项报告） |
 | **XLAB 16**（tag `xlab-16`） | 2026-12-20 | v1.3 | MENU 分成八个分类页（顶栏页名 + 页标，左右键换页）；固件一行打开 XLAB FILM 关于页 | 没有实机报告；模拟器里全部通过 |
 | **XLAB 17**（tag `xlab-17`，有 Release） | 2026-12-20 | v1.3 | 页名四个字加图标；关于页新版式（字标、Leica M9、点阵版本号）；白平衡列表改成日光、3100 K、色温设定在前；INFO 页用图标显示白平衡、胶片风格、颗粒 | 已刷，功能正常（没有逐项报告） |
+| XLAB 18 | 2026-12-20 | v1.3 | 白平衡列表改成日光、白炽灯、色温设定在前，去掉“3100 K”（十项都是原厂的项，只调换先后） | 没刷，被 19 取代；模拟器里全部通过 |
+| **XLAB 19**（tag `xlab-19`，有 Release） | 2026-12-21 | v1.3 | XLAB 18 的白平衡列表；关于页加二维码，扫出来是 `https://xlabfilm.com/support/leica-m9` | 已刷，刷机成功（2026-12-22，没有逐项报告） |
 
 SHA-256（按[自己生成](#自己生成)的步骤，结果应当逐字节相同）：
 
 | 版本 | SHA-256 |
 |---|---|
+| XLAB 19 | `d7200f1bf089a05f2187a6c33b4d9ac80ced6d59c6358485c7b9e03aced8c4fd` |
+| XLAB 18 | `2e53ea0ce661b9101249adeafb6c66e31733b27ea87c164c7e487337dfe074a7` |
 | XLAB 17 | `0c19c56d5da203c3582dd82c940cd2f6ba370bfcab77f698e5e8e8c0323f9306` |
 | XLAB 16 | `f197316e906b22075cba5c626bb32b6b0a388124555fff5c61903b4392436220` |
 | XLAB 15 | `e3d98652865f8c4976c5a7cceeae0b7ce4517a5fbb5315ebffc1f1aa59b3d272` |
@@ -36,6 +40,7 @@ SHA-256（按[自己生成](#自己生成)的步骤，结果应当逐字节相�
 
 ## 还没确认的事
 
+- XLAB 19 实机只有“刷机成功”一句报告；固件一行的版本号、白平衡列表的新顺序没有逐项对过。手机对着相机的真实屏幕能不能扫出二维码，没有单独的报告（模拟器的截图九种语言都读得出网址）。
 - XLAB 17 实机只有“显示 XLAB 17、功能正常”一句报告；分类页、九种语言、白平衡列表、INFO 页的图标没有逐项对过。XLAB 16 没有实机报告。
 - “手动”白平衡要对着白色表面拍一张，模拟器没有传感器，这条流程在模拟器里走不了，实机上没有单独的报告；“3100 K”实拍出来的色温也没有对过。
 - XLAB 15 实机只有“显示 XLAB 15、功能正常”一句报告；动态范围优化、胶片模拟的画面没有实拍对比。
@@ -47,8 +52,11 @@ SHA-256（按[自己生成](#自己生成)的步骤，结果应当逐字节相�
 | 路径 | 内容 |
 |---|---|
 | `scripts/m9_promax_l10n.py` | 出包入口：把词库和主控程序补丁叠到 Pro Max 基础包上，过门禁才写出文件 |
-| `l10n/promax17_l10n.json`、`promax16_l10n.json`、`promax13_l10n.json`、`promax12_l10n.json`、`promax_l10n.json` | XLAB 17、16、15、14、13 及以前的界面文字和补丁开关 |
-| `scripts/m9_v17.py`、`m9_icons.py`、`l10n/xlab_icons.txt` | XLAB 17：页图标、新关于页、白平衡列表和“3100 K”、INFO 页的白平衡 / 胶片 / 颗粒图标；九个 16×16 图标的位图 |
+| `l10n/promax19_l10n.json`、`promax18_l10n.json`、`promax17_l10n.json`、`promax16_l10n.json`、`promax13_l10n.json`、`promax12_l10n.json`、`promax_l10n.json` | XLAB 19、18、17、16、15、14、13 及以前的界面文字和补丁开关 |
+| `scripts/m9_v17.py`、`m9_icons.py`、`l10n/xlab_icons.txt` | XLAB 17：页图标、新关于页、白平衡列表和“3100 K”、INFO 页的白平衡 / 胶片 / 颗粒图标；九个 16×16 图标的位图。XLAB 18 的白平衡列表（`WB_ORDER18`）和 XLAB 19 的二维码（`apply(..., qr=网址)`）也在 `m9_v17.py` 里 |
+| `scripts/m9_qr.py`、`m9_qr_read.swift` | XLAB 19：生成关于页的二维码（29×29 格，纠错级别 M）；用 macOS Vision 从截图把它读回来核对 |
+| `scripts/m9_github_release.py` | 建 GitHub Release、附上升级文件并下载回来核对 SHA-256 |
+| `scripts/m9_emu_demo.py`、`m9_demo_video.py`、`m9_web_*.py` | 支持页（xlabfilm.com/support/leica-m9）用的演示录像、对比图和截图墙，都录自模拟器 |
 | `scripts/m9_menu_tabs.py` | 分类菜单（XLAB 16）：菜单表按页重排，建列表时只留当前页的行，新的按键和标题栏代码 |
 | `scripts/m9_about.py`、`m9_wordmark.py`、`l10n/xlab_film_wordmark.txt` | XLAB 16 的关于页和字标位图（XLAB 17 沿用字标，版式换了） |
 | `scripts/m9_info_i18n.py`、`m9_info_iso.py`、`m9_info_dots.py`、`m9_info_meter.py` | INFO 页的四组补丁：标题跟随语言、ISO、点阵版式、曝光指示 |
@@ -72,7 +80,7 @@ SHA-256（按[自己生成](#自己生成)的步骤，结果应当逐字节相�
 4. 出包和测试：
 
 ```bash
-python3 scripts/m9_promax_l10n.py build output/m9_v1216_promax13_xlab_v17.upd l10n/promax17_l10n.json
+python3 scripts/m9_promax_l10n.py build output/m9_v1216_promax13_xlab_v19.upd l10n/promax19_l10n.json
 python3 -m unittest discover -s tests
 ```
 
@@ -81,7 +89,7 @@ python3 -m unittest discover -s tests
 写卡（卡要 FAT32、根目录没有别的升级文件）：
 
 ```bash
-python3 scripts/m9_card_prep.py upd output/m9_v1216_promax13_xlab_v17.upd --volume /Volumes/卡名
+python3 scripts/m9_card_prep.py upd output/m9_v1216_promax13_xlab_v19.upd --volume /Volumes/卡名
 ```
 
 ## 刷前门禁

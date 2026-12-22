@@ -80,6 +80,70 @@ ISO 键在模拟器里叫 `key_t`：按住它再按方向键选 ISO，松开后�
 
 模拟器不能拍照，所以“无压缩 DNG + JPG”只验证到菜单和张数估算，没有真的写出文件。
 
+## 支持页的操作演示（2026-12-21，XLAB 17）
+
+网站支持页 `/support/leica-m9` 上的演示是在模拟器里录的：`scripts/m9_emu_demo.py` 按键并留下每一步之后的屏幕（每一步都读屏核对，对不上就停），`scripts/m9_demo_video.py` 把它们合成视频、首帧图和时间表（哪一秒按下哪颗键、每一章从哪一秒开始）。
+
+```
+# 模拟器用另一份状态，不动 x1：emu/work/demo17/ = flash_v17.bin + fis_v17.bin + nvram_after_v17_tests.bin + 一张新的空卡
+OBJCOPY=<工程>/scripts/m9_emu_objcopy.py M9_FLASH=emu/work/demo17/flash.bin M9_MCU_INFO=<文件> \
+  python3 -I emu/live.py --port 8771 --state emu/work/demo17 --sd emu/work/demo17/sd.img --speed 8
+python3 scripts/m9_emu_drive.py --port 8771 on
+python3 scripts/m9_emu_demo.py --mcu-info <文件> --lang zh_s --out emu_lab/demo/xlab17/zh
+python3 scripts/m9_emu_drive.py --port 8771 off on          # 见下面“自动关机”
+python3 scripts/m9_emu_demo.py --mcu-info <文件> --lang zh_s --to en --out emu_lab/demo/xlab17/en
+python3 scripts/m9_demo_video.py emu_lab/demo/xlab17/zh --name xlab17-demo-zh --out output/web_support/media --langs emu_lab/shots/v17 --langs-page p1
+```
+
+录的内容（中、英各 44 步，步骤完全相同）：MENU 翻八页再绕回第一页；胶片模拟页选 5207、颗粒选弱；SET 菜单里白平衡从自动上移三格到日光；INFO 页（A 档，带日光、5207、颗粒三个图标），拨到手动后平衡、欠曝、过曝、平衡；MENU 回到上次的页和行，左三下到系统维护，开关于页。最后一章“九种语言”用的是 `shots/v17/<语言>_p1.png`，没有按键。每个视频 65.1 秒，640×480，约 0.8 MB。时间是合成时定的（按键亮 0.3 秒后换屏，每屏停 0.7 秒或脚本里写的秒数），不是模拟器的快慢。
+
+- 录完后设置恢复原样（白平衡自动、胶片和颗粒关闭、MENU 在第一页）；第二遍结束时界面语言是英文。
+- **自动关机**：模拟器 8 倍速，“自动关机 2 分钟”只有 15 秒。两遍之间隔久了相机会自己关掉，下一遍第一下 MENU 没反应、脚本停在“the MENU is not on screen”（第一次录英文时就是这样）。关机再开，紧接着跑。
+- 从 SET 菜单按 MENU，出来的是主菜单（停在上次的页），再按一次才全关。演示里照实录了这两下。
+- 换版本时：用那一版的闪存另建一份状态，输出目录和 `--name` 换成新版本号（文件名带版本，网站缓存按文件名存几个小时）；XLAB 18 起白平衡列表没有“3100 K”，日光仍在自动上面三格。
+
+## XLAB 19 的结果（2026-12-21，`output/m9_v1216_promax13_xlab_v19.upd`，关于页加二维码）
+
+正式包 SHA-256 `d7200f1b…c4fd`。相对 XLAB 18：关于页多一个二维码（`https://xlabfilm.com/support/leica-m9`），画点阵的例程换成通用的 `dots`，`ie_num` 和“曝光设置”页的图标挪了位置。
+
+| 检查 | 结果 |
+| --- | --- |
+| 相机自己的升级程序在 XLAB 17 之上装入（`shots/v19_update/`） | 升级完成；写进闪存的各分区都与包一致 |
+| 关于页，九种语言（`shots/v19_q3_about_all.png`） | 九张都一样：左边二维码，右边“XLAB Version”、点阵 19、红线 |
+| 扫码（`swift scripts/m9_qr_read.swift`，macOS Vision） | 九种语言的关于页截图各自读出 `https://xlabfilm.com/support/leica-m9`；简体中文那张缩小一半、再加模糊也读得出 |
+| 九种语言整套页面（`shots/v19/`，135 张；八页一览 `shots/v19_pages.png`） | 没有黑屏；和 XLAB 18 的同名截图逐像素比：只有三类不同——关于页、第 8 页“固件”一行（XLAB 19）、第 7 页的日期时间。“曝光设置”页的图标（数据挪了位置）照常 |
+| 白平衡每一项、色温设定、INFO 页带胶片设置（`shots/v19_wb/`，一览 `shots/v19_info_wb.png`） | 29 张与 XLAB 18 的同名截图逐像素相同（INFO 页的色温数字由挪了位置的 `ie_num` 取出）。“手动”要拍白，模拟器没有传感器，没有走 |
+| 刷回官方 1.216（`shots/v19_rollback.png`） | 升级成功；各分区与官方包一致；能进原厂菜单（固件 1.216）和原厂 INFO 页 |
+
+没有重做的（这些代码与 XLAB 17 相同，XLAB 17 做过）：每一行按 SET 的 34 张、按键走查、快照模式、控制器询问次数。
+
+模拟器验证不了的：手机对着相机的真实屏幕能不能扫出来（屏幕 320×240，每格 4 像素）。
+
+过程：第一版用的是临时网址 `xlabfilm.com/m9`（25×25 格的码，包 SHA `18d46a89…`），装进模拟器的中途机主给了正式网址，那次安装停掉了；网址变长要 29×29 格，关于页重排、重新登记、重新出包，再从 XLAB 17 的闪存和设置（`flash_v17.bin`、`nvram_after_v17_tests.bin`）装一遍。上表全部是正式包的结果，`18d46a89…` 那个包作废，没有留在 `output/`。
+
+状态：`emu/work/x1/flash.bin` 现在是刷回后的官方 1.216（另存 `flash_stock_after_v19_rollback.bin` + `fis_…` + `nvram_…`）；XLAB 19 的闪存是 `flash_v19.bin` + `fis_v19.bin`，设置 `nvram_after_v19_tests.bin`。模拟器已停。
+
+## XLAB 18 的结果（2026-12-20，`output/m9_v1216_promax13_xlab_v18.upd`，白平衡列表：日光、白炽灯在前，去掉“3100 K”）
+
+正式包 SHA-256 `2e53ea0c…74a7`。相对 XLAB 17 的主控程序只有 46 个字节不同，全是数据（白平衡列表、关于页的版本数字）。
+
+| 检查 | 结果 |
+| --- | --- |
+| 相机自己的升级程序在 XLAB 17 之上装入（`shots/v18_update/`） | 升级完成；写进闪存的 app、fpga、gui.ar、luts.ar、body、bf.ar 都与包一致 |
+| 白平衡列表（`shots/v18_wb_list.png`，九种语言 `shots/v18_t_wb_list_all.png`） | 10 项：日光、白炽灯、色温设定、自动、荧光灯 1、荧光灯 2、闪光灯、阴天、阴影、手动；没有“3100 K”；打开时光标在当前项上，上下到头绕回 |
+| 每一项选一次（`shots/v18_wb_set_rows.png`、`shots/v18_info_wb.png`） | 日光、白炽灯、荧光灯 1 / 2、闪光灯、阴天、阴影、自动：SET 菜单那一行和 INFO 页都显示对应的名字和图标。色温设定进编辑页，改成 11900 K 后 SET 行和 INFO 页显示 11900。“手动”要拍白，模拟器没有传感器，没有走 |
+| INFO 页带胶片设置（同上两张） | 色温 + 800T + 颗粒 + ISO 2500 不压到 ISO 点阵；自动 ISO、手动曝光（自动 ISO 时三个符号不亮）照常 |
+| 九种语言整套页面（`shots/v18/`，135 张） | 没有黑屏；和 XLAB 17 的同名截图逐像素比：只有四类不同——白平衡列表、关于页（点阵 18）、第 8 页“固件”一行（XLAB 18）、第 7 页的时间 |
+| 刷回官方 1.216（`shots/v18_rollback.png`） | 升级成功；各分区与官方包一致；能进原厂菜单（固件 1.216）和原厂 INFO 页 |
+
+没有重做的（程序代码与 XLAB 17 逐字节相同，XLAB 17 做过）：每一行按 SET 的 34 张、按键走查、快照模式、控制器询问次数。
+
+过程里出的一次错：第一遍跑 `m9_emu_v17.py --xlab 18` 是在开机后 2 秒就开始的，有一次 SET 键没被相机收到，脚本照旧数着按键往下按，结果改的是“照片格式”“包围曝光”几行，白平衡一直是自动。看截图发现的；那一遍的截图挪到 `shots/v18_wb_bad/`，设置恢复成测试前的（`nvram_after_v17_tests.bin`），脚本改成每一步都读屏（SET 菜单的光标在不在第一行、列表开没开、选完关没关），不对就停；上表是重跑的结果。
+
+不是这一版带来的现象：西文“Fluorescente 2”、俄文“Автоматический”在弹窗里折成两行，法文“Réglage Kelvin”右边被切掉一点（原厂文字加上游的弹窗宽度，XLAB 16 / 17 里也是）。
+
+状态：`emu/work/x1/flash.bin` 现在是刷回后的官方 1.216（另存 `flash_stock_after_v18_rollback.bin` + `fis_…` + `nvram_…`）；XLAB 18 的闪存是 `flash_v18.bin` + `fis_v18.bin`，设置 `nvram_after_v18_tests.bin`；出错那一遍留下的设置存为 `nvram_after_bad_walk_v18.bin`。模拟器已停。
+
 ## XLAB 17 的结果（2026-12-20，`output/m9_v1216_promax13_xlab_v17.upd`，页图标 + 新关于页 + 白平衡列表 + INFO 图标）
 
 正式包 SHA-256 `0c19c56d…9306`。下面每一项都是在这个包的字节上做的（开发包最后一版与正式包逐字节相同；“存预设再调出”一项是在那一版开发包上做的）。
@@ -241,3 +305,35 @@ ISO 键在模拟器里叫 `key_t`：按住它再按方向键选 ISO，松开后�
 
 `shots/explore/`、`shots/exp/` 是搭建和试验阶段的截图（含已作废的 v2 和试验包），只作过程记录。
 `third_party/leica-m9-lijianle/emu/work/x1/` 现在是官方 1.216 的闪存（2026-12-13 从 XLAB 11 刷回）；`flash_v7.bin` … `flash_v11.bin` 是各版本的闪存备份，`nvram_before_v11.bin` 是 XLAB 11 测试前的设置；`nvram_before_v10.bin` 是 v10 测试前的设置；`nvram_before_v8.bin` / `nvram_before_v9.bin` 是测试前的设置。`emu/work/g1/` 是 INFO 页测试版本用的另一份状态。
+
+## 支持页的 3D 相机（2026-12-21）
+
+支持页上的相机是用两张产品照（正面、背面）生成的模型，不是实物扫描。素材和中间结果在 `output/web_support/m9_3d/`，给网站用的文件在 `output/web_support/media3d/`。
+
+1. 两张照片各放在同样留白的白底方图上（`m9_back_square.png`、`m9_front_square.png`），用 Tripo 的图片放大做成 4096×4096（`tripo/back_upscaled.jpg`、`tripo/front_upscaled.jpg`）。
+2. Tripo HD v3.5 多视图（正面 + 背面）生成，几何 detailed、贴图 4K，导出 GLB（meshopt 压缩）：`tripo/m9_tripo35_mv_4k_meshopt.glb`，235,582 个三角面。试过 150 万面加 Texture 4.0（`tripo/m9_tripo35_mv_1500k_4k_meshopt.glb`，13 MB）：轮廓没有明显更好，贴图上的字反而更乱，没用。8K 贴图这个账号的套餐不含。
+3. 生成的贴图会写错字（SET 成了 OET），表面也不如实物平。所以页面不用模型自己的背面和正面颜色，改用照片：`scripts/m9_web_model.py` 把背面照片按几条竖带挪到模型上各部件的位置（模型中段比照片窄 1–2%，对照表 `ALIGN` 是量出来的），正面照片本来就对得上（只低 3/901）。页面的着色器按表面朝向把两张“皮”贴上去，并把这两面的法线换成正对方向；其余面的法线里接近坐标轴的分量拉到轴上，平面就按平面受光。
+4. 同一个脚本把 GLB 里的三张贴图缩小重新编码（几何一个字节不动），并从背面照片抠出静态版用的图。
+
+```
+python3 scripts/m9_web_model.py --glb output/web_support/m9_3d/tripo/m9_tripo35_mv_4k_meshopt.glb \
+    --back output/web_support/m9_3d/tripo/back_upscaled.jpg --cut output/web_support/m9_3d/m9_back_cut_full.png \
+    --front output/web_support/m9_3d/tripo/front_upscaled.jpg --front-cut output/web_support/m9_3d/m9_front_cut_full.png \
+    --out output/web_support/media3d --version 1
+```
+
+出来的文件复制到网站的 `frontend/public/support-media/leica-m9/`。换模型或照片时把 `--version` 加一（文件名带版本号，站点缓存按文件名留几小时），并改 `frontend/src/support/m9Body.js` 的 `BODY_FILES`；换了模型还要重量屏幕和按键的位置（`MODEL`）以及 `ALIGN`，每次生成的位置都不一样。本机没有 Blender、gltfpack，Python 没有 numpy，脚本只用 PIL。
+
+## 支持页的原厂对比图（2026-12-21）
+
+支持页有一块“和原厂 1.216 对比”：同一块屏幕，左边官方 1.216，右边 XLAB 17，中间的分隔线可以拖。四组：菜单、INFO 页、白平衡列表、固件版本页，中英各一套。
+
+- 官方 1.216 的屏幕在 `shots/stock_compare/`（`{zh,en}_{menu,info,wb,firmware,set}.png`），是在模拟器里跑官方 1.216 截的。截英文时把模拟器的语言切到英文再切回简体；截完后 `emu/work/x1/` 的 `flash.bin`、`nvram.bin` 和 `flash_stock_after_v19_rollback.bin`、`nvram_stock_after_v19_rollback.bin` 逐字节相同。
+- XLAB 17 的屏幕用演示录像那一遍的画面：`demo/xlab17/<语言>/` 的 002（菜单）、029（INFO 页）、022（白平衡列表）、042（关于页）。
+- `scripts/m9_web_compare.py` 把这 16 张做成 640×480 的调色板 PNG，放到 `output/web_support/media/`，文件名 `m9-compare-1-<语言>-<组>-<stock|xlab>.png`；再复制到网站的 `frontend/public/support-media/leica-m9/`。换图时把文件名里的版本号加一，并改网站 `M9Compare.jsx` 的 `COMPARE_VERSION`。
+- 中文白平衡列表第一次没打开，要重开模拟器并用 `set wait:2 set`。
+
+## 支持页的开场静帧和界面墙（2026-12-21）
+
+- 开场静帧：支持页第一眼看到的相机是 3D 机身自己渲染的一张图，这样 3D 接手时位置和样子都不变。做法：网站开发服务器开着，浏览器打开支持页，在控制台运行 `await window.__m9Stage.still(4800)` 得到一张 4800 像素宽、透明底的 PNG（只在开发构建里有这个入口），存为 `emu_lab/web_still/m9-open-<版本>-4800.png`；`scripts/m9_web_still.py <那张图>` 缩成 2400 和 1400 宽的 WebP 放到 `output/web_support/media/`，再复制到网站的 `frontend/public/support-media/leica-m9/`。模型、贴图或开场姿态（网站 `m9Body.js` 的 `STILL`）变了就要重做，并把文件名里的版本号加一（`m9Body.js` 的 `BODY_FILES.still`、`stillLarge`）。
+- 界面墙：`scripts/m9_web_wall.py` 把 `shots/v17/` 里九种语言的菜单第一页（`p1`）和 INFO 页（`r_info`）各拼成一条 320×2224 的长图 `m9-wall-1-{a,b}.png`，放到同一处。换固件版本时改脚本里的截图目录并把版本号加一（网站 `leicaM9Firmware.js` 的 `WALL`）。

@@ -35,6 +35,25 @@ Seen in the emulator: the SET menu keeps the chosen entry (10) for its row until
 the list marks "3100 K" as current while the menu stays open and "Kelvin setting" afterwards; what is stored
 (and what a user profile saves and loads back) is Kelvin with 3100 K.
 
+XLAB 18 (the owner, after using XLAB 17: "3100 K" was meant to be the tungsten preset the camera has): the
+same program with another list, WB_ORDER18 = Daylight, Tungsten, Kelvin setting, Auto, the rest; no "3100 K"
+entry. Only the list (and the version number of the about page) differ, both in RB; the list keeps its place
+and its room of twelve records, so nothing else moves. wb_disp and the icon wrapper stay as they are and never
+see the value 10 again.
+
+XLAB 19 = XLAB 18 with a QR code on the about page (qr = the address it holds; scripts/m9_qr.py makes it):
+a white square at the left under the rule with the code in it (modules of 4 px, a border of two modules; a
+version 3 code of 29 x 29 modules makes a square of 132 px, from y = 74 to the number's bottom line at 206),
+"XLAB Version" moves to the right, above the number, and the red mark under the number. A number too wide to
+stay clear of the square is drawn with smaller dots (digits_desc). The number and the code are drawn by one routine, `dots`,
+from a description {x, y, columns, rows, pitch, size (u16 each), colour, then one u32 a row, column 0 in bit 0}.
+Room for it: `dots` takes the place of the number's own loop in RE, ie_num moves from RE to RA, and RA gives
+one icon (64 bytes) to a new data room,
+  RW 0xe7aa8..0xe7b84  the stock white balance list. Every pointer to it (WB_REFS, and one in RB) is turned
+     to the new list by this patch since XLAB 17, so nothing reads it any more; check() looks for pointers
+     into any part of it. It holds data only (the code's description and the icon): nothing is executed there.
+The white balance list takes the room it needs (eleven records) instead of twelve.
+
 Tables read as 32-bit words sit on 4-byte boundaries (layout() and the assertion in assemble()): a misaligned
 read is an exception on this CPU, and OB does not start on one.
 """
@@ -76,6 +95,12 @@ PAGE_ICONS = ["color", "quality", "film", "exposure", "shooting", "display", "ca
 AB_BODY = 0xA5752                                         # where the page draw starts its own work
 AB_M9, AB_VER = "Leica M9", "XLAB Version"
 DOT_PITCH, DOT_SIZE, DOT_Y = 14, 12, 110
+DOT_BOTTOM = DOT_Y + 6 * DOT_PITCH + DOT_SIZE              # 206: the number's bottom line
+QR_PX, QR_QUIET, QR_X = 4, 8, 20                          # XLAB 19: 4 px a module, 8 px of white around, the square's left edge
+QR_SIZES = (25, 29)                                       # modules a side the page has room for (versions 2 and 3)
+QR_GAP = 12                                               # at least this much between the square and the number
+MARK19 = (300 - 24, DOT_BOTTOM + 7)                       # the red mark with a code on the page: under the number
+RW, RW_END = 0xE7AA8, 0xE7AA8 + 11 * 20                   # the stock white balance list (XLAB 19's data room)
 DIGITS = {"0": "01110 10001 10011 10101 11001 10001 01110", "1": "010 110 010 010 010 010 111",
           "2": "01110 10001 00001 00010 00100 01000 11111", "3": "11110 00001 00001 01110 00001 00001 11110",
           "4": "00010 00110 01010 10010 11111 00010 00010", "5": "11111 10000 11110 00001 00001 10001 01110",
@@ -87,6 +112,8 @@ WB_ID, K_ID, WB_KELVIN, WB_NEW = 0x4002, 0x4003, 9, 10
 WB_TAB, WB_N, K_TAB, K_N, K_SUB = 0xE7AA8, 10, 0xE7570, 63, 0xE7A70
 K_PRESET = "3100 K"
 WB_ORDER = [4, WB_NEW, 9, 0, 1, 2, 3, 5, 6, 7, 8]         # Daylight, 3100 K, Kelvin setting, Auto, ...
+WB_ORDER18 = [4, 1, 9, 0, 2, 3, 5, 6, 7, 8]                # XLAB 18: Daylight, Tungsten, Kelvin setting, Auto, ...
+WB_ROOM = 12 * 20                                         # the list's room: eleven entries and the end record
 WB_REFS = [0xD248C, 0xD50A8, 0xE8578, 0x102DE0]           # every pointer to the list outside RB
 IB_ICON = 0x8722A                                         # Pro Max: wb_icon(R0 x, R1 y, R2 value), colour R4
 ICON_STR = 0x00AB80E5                                     # its first icon as a UTF-8 character; + value << 16
@@ -161,6 +188,11 @@ def check(img: bytes) -> dict:
     assert mt._cstr(img, wb[4][0]) == "Daylight" and mt._cstr(img, wb[9][0]) == "Kelvin setting"
     refs = sorted(a for a, _t in mt._refs(img, WB_TAB, WB_TAB + 4))
     assert refs == sorted(WB_REFS + [0x4241C]), f"the white balance list is referred to from {[hex(r) for r in refs]}"
+    assert mt._refs(img, WB_TAB + 4, RW_END) == [], "a part of the stock white balance list is referred to"
+    for o in range(len(img) - 3):
+        v = struct.unpack_from("<I", img, o)[0]
+        assert not WB_TAB < v < RW_END, f"{B + o:#x}: a word that points into the stock white balance list"
+        assert v != WB_TAB or B + o in WB_REFS + [0x4241C], f"{B + o:#x}: one more pointer to the stock white balance list"
     kel = _opts(img, K_TAB, K_N)
     assert [e[1] for e in kel[:K_N]] == list(range(K_N)) and kel[K_N][0] == 0
     k_idx = next(i for i, e in enumerate(kel[:K_N]) if mt._cstr(img, e[0]) == K_PRESET)
@@ -192,19 +224,57 @@ def digits(version: str) -> bytes:
     return struct.pack("<8H", cols, *rows)
 
 
+def dots_desc(x, y, rows: list[int], cols: int, pitch: int, size: int, colour: int) -> bytes:
+    """what `dots` draws: six u16, the colour, then a u32 a row with column 0 in bit 0"""
+    assert all(0 <= r < 1 << cols for r in rows) and cols <= 32
+    return struct.pack("<6HI", x, y, cols, len(rows), pitch, size, colour) + struct.pack(f"<{len(rows)}I", *rows)
+
+
+def digits_desc(version: str, left: int = 0) -> bytes:
+    """the version number for `dots`: right-aligned at x = 300, standing on y = 206, not further left than `left`"""
+    cols, *rows = struct.unpack("<8H", digits(version))
+    for pitch, size in ((DOT_PITCH, DOT_SIZE), (12, 10), (10, 8)):
+        x = 300 + pitch - size - cols * pitch
+        if x >= left:
+            return dots_desc(x, DOT_BOTTOM - 6 * pitch - size, rows, cols, pitch, size, WHITE)
+    raise AssertionError(f"the number {version} has no room right of x = {left}")
+
+
+def qr_side(text: str) -> int:
+    import m9_qr
+    n = len(m9_qr.matrix(text))
+    assert n in QR_SIZES, f"{text!r} makes a code of {n} modules; the page has room for {QR_SIZES}"
+    return n * QR_PX + 2 * QR_QUIET
+
+
+def qr_desc(text: str) -> bytes:
+    """the QR code for `dots`: black modules (the white square, which ends on y = 206, is drawn first)"""
+    import m9_qr
+    m = m9_qr.matrix(text)
+    rows = [sum(bit << c for c, bit in enumerate(row)) for row in m]
+    return dots_desc(QR_X + QR_QUIET, DOT_BOTTOM - qr_side(text) + QR_QUIET, rows, len(m), QR_PX, QR_PX, 0)
+
+
 # which room holds which icon
 ICON_ROOM = {"color": "RA", "quality": "RA", "film": "RA", "exposure": "RA", "shooting": "OL", "display": "OT",
              "camera": "OT", "service": "OB", "grain": "RB"}
+ICON_ROOM19 = dict(ICON_ROOM, exposure="RW")                # XLAB 19: RA gives one icon away
 
 
-def layout(img: bytes, version: str) -> dict:
+def layout(img: bytes, version: str, wb_order=None, qr=None) -> dict:
     """The data whose addresses do not depend on the code (RB, OT, OB, OL)."""
     k = check(img)
     icons = m9_icons.load()
     wb = {e[1]: e for e in k["wb"][:WB_N]}
     wb[WB_NEW] = (k["k_label"], WB_NEW, 0, 0x100, 0)
-    table = b"".join(struct.pack("<5I", *wb[v]) for v in WB_ORDER) + bytes(20)
+    order = WB_ORDER if wb_order is None else list(wb_order)
+    assert len(set(order)) == len(order) and set(order) <= set(wb) and len(order) * 20 + 20 <= WB_ROOM
+    table = b"".join(struct.pack("<5I", *wb[v]) for v in order)
+    table = table + bytes(20) if qr else table.ljust(WB_ROOM, b"\0")
     rooms = {"RB": (RB, RB_END, bytearray()), "OT": (OT, OT_END, bytearray()), "OB": (OB, OB_END, bytearray()), "OL": (OL, OL_END, bytearray())}
+    if qr:
+        rooms["RW"] = (RW, RW_END, bytearray())
+    icon_room = ICON_ROOM19 if qr else ICON_ROOM
     pos = {}
 
     def add(room, name, data, align=4):
@@ -217,17 +287,20 @@ def layout(img: bytes, version: str) -> dict:
 
     add("RB", "wb_tab", table)
     add("RB", "pal", b"".join(struct.pack("<I", c) for c in PAL_BLACK))
-    add("RB", "digits", digits(version))
+    add("RB", "digits", digits_desc(version, QR_X + qr_side(qr) + QR_GAP) if qr else digits(version))
     add("RB", "s_m9", AB_M9.encode() + b"\0", 1)
     add("RB", "s_ver", AB_VER.encode() + b"\0", 1)
     add("OB", "icon_tab", bytes(4 * len(PAGE_ICONS)))            # filled in when the code is laid out
-    for name, room in ICON_ROOM.items():
+    if qr:
+        add("RW", "qr", qr_desc(qr))
+    for name, room in icon_room.items():
         if room in rooms:
             add(room, "i_" + name, icons[name])
     w, h, data = ab.wordmark()
     wm = ab.code(); wm.assemble()
     assert img[wm.labels["lg_data"] - B:wm.labels["lg_data"] - B + len(data)] == data, "the wordmark is not where m9_about put it"
-    return {"k": k, "pos": pos, "rooms": rooms, "icons": icons, "wm": (w, h), "wm_data": wm.labels["lg_data"]}
+    return {"k": k, "pos": pos, "rooms": rooms, "icons": icons, "wm": (w, h), "wm_data": wm.labels["lg_data"], "wb_order": order,
+            "qr": qr, "icon_room": icon_room}
 
 
 def code_main(a, lay: dict) -> None:
@@ -316,10 +389,41 @@ def code_main(a, lay: dict) -> None:
     a.mov("R0", "R5"); a.mov("R1", "R6"); a.li16("R2", INFO_Y_TXT); a.li("R3", FONT1); a.li32("R4", WHITE); a.call(TEXT)
     a.mov("R0", "R5"); a.li("R1", FONT1); a.call(TW); a.add("R6", "R6", "R0"); a.add7("R6", INFO_GAP)
     a.unlink(); a.rts()
+    if lay["qr"]:
+        code_ie_num(a)
     a.align(4)
-    for name, room in ICON_ROOM.items():
+    for name, room in lay["icon_room"].items():
         if room == "RA":
             a.label("i_" + name); a.data(lay["icons"][name])
+
+
+def code_ie_num(a) -> None:
+    # ---------------------------------------------------------------- INFO page: a helper of info_ext
+    a.label("ie_num")                        # P0 = "3100 K": its number alone goes to the buffer R5
+    a.mov("P1", "R5"); a.li("R2", 7)
+    a.label("in_l")
+    a.ldb("R0", "P0", 0); a.add7("P0", 1); a.li("R1", 0x20); a.cmp("R0", "==", "R1"); a.if_cc("in_d")
+    a.cmp("R0", "==", 0); a.if_cc("in_d")
+    a.stb("P1", 0, "R0"); a.add7("P1", 1); a.add7("R2", -1); a.cmp("R2", "==", 0); a.if_cc("in_l", neg=True)
+    a.label("in_d"); a.li("R0", 0); a.stb("P1", 0, "R0"); a.rts()
+
+
+def code_dots(a) -> None:
+    # ---------------------------------------------------------------- dots(P0 description): squares for the set bits
+    # description: +0 x, +2 y, +4 columns, +6 rows, +8 pitch, +10 size (u16), +12 colour, +16 a u32 a row
+    a.label("dots")
+    a.push(4, 3); a.link(0xC)
+    a.mov("P5", "P0"); a.mov("P4", "P0"); a.add7("P4", 16); a.li("R7", 0)
+    a.label("dt_r"); a.ld32("R5", "P4", 0); a.add7("P4", 4); a.li("R6", 0)
+    a.label("dt_c")
+    a.li("R0", 1); a.and_("R0", "R5", "R0"); a.lsr("R5", 1); a.cmp("R0", "==", 0); a.if_cc("dt_s")
+    a.ldw("R2", "P5", 8); a.mov("R0", "R6"); a.mul("R0", "R2"); a.ldw("R1", "P5", 0); a.add("R0", "R0", "R1")
+    a.mov("R1", "R7"); a.mul("R1", "R2"); a.ldw("R3", "P5", 2); a.add("R1", "R1", "R3")
+    a.ldw("R2", "P5", 10); a.mov("R3", "R2"); a.ld32("R4", "P5", 12); a.call(FILLR)
+    a.label("dt_s")
+    a.add7("R6", 1); a.ldw("R0", "P5", 4); a.cmp("R6", "<", "R0"); a.if_cc("dt_c")
+    a.add7("R7", 1); a.ldw("R0", "P5", 6); a.cmp("R7", "<", "R0"); a.if_cc("dt_r")
+    a.unlink(); a.pop(4, 3); a.rts()
 
 
 def code_about(a, lay: dict) -> None:
@@ -333,6 +437,18 @@ def code_about(a, lay: dict) -> None:
     a.li32("R7", pos["s_m9"]); a.mov("R0", "R7"); a.li("R1", FONT1); a.call(TW)
     a.li16("R1", 300); a.sub("R1", "R1", "R0"); a.mov("R0", "R7"); a.li("R2", 20); a.li("R3", FONT1); a.li32("R4", SUB); a.call(TEXT)
     a.li("R0", 20); a.li("R1", 54); a.li16("R2", 280); a.li("R3", 1); a.li32("R4", DIM); a.call(FILLR)
+    if lay["qr"]:
+        # "XLAB Version" right-aligned like "Leica M9", the code on its white square, the number, the red mark under it
+        a.li32("R7", pos["s_ver"]); a.mov("R0", "R7"); a.li("R1", FONT1); a.call(TW)
+        a.li16("R1", 300); a.sub("R1", "R1", "R0"); a.mov("R0", "R7"); a.li16("R2", 74); a.li("R3", FONT1); a.li32("R4", SUB); a.call(TEXT)
+        side = qr_side(lay["qr"])
+        a.li("R0", QR_X); a.li16("R1", DOT_BOTTOM - side); a.li16("R2", side); a.mov("R3", "R2"); a.li32("R4", WHITE); a.call(FILLR)
+        a.li32("P0", pos["qr"]); a.call("dots")
+        a.li32("P0", pos["digits"]); a.call("dots")
+        a.li16("R0", MARK19[0]); a.li16("R1", MARK19[1]); a.li("R2", 24); a.li("R3", 3); a.li32("R4", RED); a.call(FILLR)
+        a.li("R0", 0); a.unlink(); a.pop(4, 3); a.rts()
+        code_dots(a)
+        return
     a.li32("R0", pos["s_ver"]); a.li("R1", 20); a.li16("R2", 74); a.li("R3", FONT1); a.li32("R4", SUB); a.call(TEXT)
     # the number, right-aligned at x = 300
     a.li32("P5", pos["digits"]); a.ldw("R0", "P5", 0); a.st32("FP", -4, "R0"); a.add7("P5", 2)
@@ -348,23 +464,16 @@ def code_about(a, lay: dict) -> None:
     a.add7("R7", DOT_PITCH); a.add7("P4", -1); a.cmp("P4", "==", 0); a.if_cc("ab_r", neg=True)
     a.li("R0", 20); a.li16("R1", DOT_Y + 7 * DOT_PITCH - 5); a.li("R2", 24); a.li("R3", 3); a.li32("R4", RED); a.call(FILLR)
     a.li("R0", 0); a.unlink(); a.pop(4, 3); a.rts()
-    # ---------------------------------------------------------------- INFO page: a helper of info_ext
-    a.label("ie_num")                        # P0 = "3100 K": its number alone goes to the buffer R5
-    a.mov("P1", "R5"); a.li("R2", 7)
-    a.label("in_l")
-    a.ldb("R0", "P0", 0); a.add7("P0", 1); a.li("R1", 0x20); a.cmp("R0", "==", "R1"); a.if_cc("in_d")
-    a.cmp("R0", "==", 0); a.if_cc("in_d")
-    a.stb("P1", 0, "R0"); a.add7("P1", 1); a.add7("R2", -1); a.cmp("R2", "==", 0); a.if_cc("in_l", neg=True)
-    a.label("in_d"); a.li("R0", 0); a.stb("P1", 0, "R0"); a.rts()
+    code_ie_num(a)
     a.align(4)
-    for name, room in ICON_ROOM.items():
+    for name, room in lay["icon_room"].items():
         if room == "RE":
             a.label("i_" + name); a.data(lay["icons"][name])
 
 
-def assemble(img: bytes, version: str):
+def assemble(img: bytes, version: str, wb_order=None, qr=None):
     """-> layout, [(room start, room end, XAsm)]"""
-    lay = layout(img, version)
+    lay = layout(img, version, wb_order, qr)
     keep = dict(mt.XAsm.G)
     try:
         for _pass in range(3):
@@ -378,19 +487,19 @@ def assemble(img: bytes, version: str):
     finally:
         mt.XAsm.G.clear(); mt.XAsm.G.update(keep)
     pos = lay["pos"]
-    pos.update({n: labels[n] for n in ("i_" + k for k, r in ICON_ROOM.items() if r in ("RA", "RE"))})
+    pos.update({n: labels[n] for n in ("i_" + k for k, r in lay["icon_room"].items() if r in ("RA", "RE"))})
     lo, _hi, buf = lay["rooms"]["OB"]
     for i, name in enumerate(PAGE_ICONS):
         struct.pack_into("<I", buf, pos["icon_tab"] - lo + 4 * i, pos["i_" + name])
-    for n in ("wb_tab", "pal", "digits", "icon_tab"):
+    for n in ("wb_tab", "pal", "digits", "icon_tab") + (("qr",) if qr else ()):
         assert pos[n] % 4 == 0, n
     lay["labels"] = labels
     return lay, regs
 
 
-def patches(img: bytes, version: str) -> list[dict]:
+def patches(img: bytes, version: str, wb_order=None, qr=None) -> list[dict]:
     """[{addr, old, new, what}] against XLAB 16's main program."""
-    lay, regs = assemble(img, version)
+    lay, regs = assemble(img, version, wb_order, qr)
     k, pos, L = lay["k"], lay["pos"], lay["labels"]
     out = []
 
@@ -415,14 +524,15 @@ def patches(img: bytes, version: str) -> list[dict]:
     ]
     for r in WB_REFS:
         put(r, struct.pack("<I", pos["wb_tab"]), "pointer to the white balance list -> the new list")
-    what = {"RB": f"white balance list of {len(WB_ORDER)}, palette, digits, texts", "OT": "(XLAB 16's about tables)",
-            "OB": "(XLAB 16's about draw): the pages' icon pointers", "OL": "(head of XLAB 16's logo routine)"}
+    what = {"RB": f"white balance list of {len(lay['wb_order'])}, palette, digits, texts", "OT": "(XLAB 16's about tables)",
+            "OB": "(XLAB 16's about draw): the pages' icon pointers", "OL": "(head of XLAB 16's logo routine)",
+            "RW": f"(the stock white balance list): QR code {qr!r}"}
     for room, (lo, hi, buf) in lay["rooms"].items():
         names = [n[2:] for n, a_ in sorted(pos.items(), key=lambda x: x[1]) if n.startswith("i_") and lo <= a_ < hi]
         put(lo, buf, f"data in {room} ({len(buf)} of {hi - lo} bytes): {what[room]}" + (f"; icons {', '.join(names)}" if names else ""))
     n = sum(__import__("m9_info_iso").verify(s) for s in sites)
     for lo, hi, a in regs:
-        heads = [x for x in sorted(a.labels, key=a.labels.get) if x in ("blit", "getv", "title_ext", "about", "wb_disp", "wb_icon", "info_ext")
+        heads = [x for x in sorted(a.labels, key=a.labels.get) if x in ("blit", "getv", "title_ext", "about", "dots", "ie_num", "wb_disp", "wb_icon", "info_ext")
                  or x.startswith("i_")]
         put(lo, a.code, f"code at {lo:#x} ({len(a.code)} of {hi - lo} bytes): " + ", ".join(heads))
         n += mt._verify_code(a, a.listing)
@@ -430,9 +540,9 @@ def patches(img: bytes, version: str) -> list[dict]:
     return out
 
 
-def apply(img: bytes, version: str) -> bytes:
+def apply(img: bytes, version: str, wb_order=None, qr=None) -> bytes:
     out = bytearray(img)
-    for p in patches(img, version):
+    for p in patches(img, version, wb_order, qr):
         o = p["addr"] - B
         assert out[o:o + len(p["old"])] == p["old"]
         out[o:o + len(p["new"])] = p["new"]
