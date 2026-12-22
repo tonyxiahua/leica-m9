@@ -101,6 +101,7 @@ python3 scripts/m9_demo_video.py emu_lab/demo/xlab17/zh --name xlab17-demo-zh --
 - **自动关机**：模拟器 8 倍速，“自动关机 2 分钟”只有 15 秒。两遍之间隔久了相机会自己关掉，下一遍第一下 MENU 没反应、脚本停在“the MENU is not on screen”（第一次录英文时就是这样）。关机再开，紧接着跑。
 - 从 SET 菜单按 MENU，出来的是主菜单（停在上次的页），再按一次才全关。演示里照实录了这两下。
 - 换版本时：用那一版的闪存另建一份状态，输出目录和 `--name` 换成新版本号（文件名带版本，网站缓存按文件名存几个小时）；XLAB 18 起白平衡列表没有“3100 K”，日光仍在自动上面三格。
+- 2026-12-22 按 XLAB 19 重录：状态 `emu/work/demo19/`（`flash_v19.bin` + `fis_v19.bin` + `nvram_after_v19_tests.bin` + 一张新的空卡），输出 `emu_lab/demo/xlab19/{zh,en}`，视频 `xlab19-demo-<语言>.mp4`，最后一章用 `shots/v19/<语言>_p1.png`。两遍各 44 步，`steps.json` 与 XLAB 17 那次逐字相同；画面不同的是白平衡列表（日光、白炽灯、色温设定在前）和关于页（二维码）。对比图和界面墙按新录像重做，文件名里的版本号升到 2（`m9-compare-2-…`、`m9-wall-2-…`；`scripts/m9_web_compare.py`、`m9_web_wall.py` 里的目录和 `VERSION` 已改）。
 
 ## XLAB 19 的结果（2026-12-21，`output/m9_v1216_promax13_xlab_v19.upd`，关于页加二维码）
 

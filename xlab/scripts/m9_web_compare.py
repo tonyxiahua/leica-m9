@@ -6,11 +6,11 @@ the white balance list of the SET menu, and where the firmware names itself. Bot
 screens of the emulator, 320 x 240, doubled without smoothing.
 
     stock  emu_lab/shots/stock_compare/      Leica 1.216 (taken 2026-12-21 from the rolled-back flash)
-    xlab   emu_lab/demo/xlab17/<lang>/NNN.png the frames of the support page's recording
+    xlab   emu_lab/demo/xlab19/<lang>/NNN.png the frames of the support page's recording
 
     python3 scripts/m9_web_compare.py [--out output/web_support/media]
 
-The file names carry a version (m9-compare-1-...): the site's cache keeps a file under its name.
+The file names carry a version (m9-compare-2-...): the site's cache keeps a file under its name.
 """
 import argparse
 from pathlib import Path
@@ -19,10 +19,10 @@ from PIL import Image
 
 LAB = Path(__file__).resolve().parent.parent
 STOCK = LAB / "emu_lab/shots/stock_compare"
-XLAB = LAB / "emu_lab/demo/xlab17"
-VERSION = 1
+XLAB = LAB / "emu_lab/demo/xlab19"
+VERSION = 2
 
-# pair -> (stock screen, frame of the XLAB 17 recording)
+# pair -> (stock screen, frame of the XLAB recording)
 PAIRS = {
     "menu": ("{lang}_menu", 2),
     "info": ("{lang}_info", 29),
