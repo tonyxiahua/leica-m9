@@ -1,0 +1,11 @@
+{
+ "_about": "XLAB 20, edition sepia (scripts/m9_v20_edition.py): the texts of promax20_l10n.json; only the Firmware row's text differs.",
+ "_from": "promax20_l10n.json",
+ "_edition": "sepia",
+ "_about_version": "20",
+ "_bf547_text": {
+  "0xe9bc4": {
+   "new": "XLAB20S"
+  }
+ }
+}

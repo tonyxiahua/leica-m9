@@ -1,0 +1,417 @@
+{
+ "_about": "XLAB 20: the two lines under each item (for a film look, black and white, sepia: line 1 = what it is and the light it suits, line 2 = what the picture looks like) of the film simulation page, by language (order of the Language setting: en de fr it es jp zh zh_s ru). Items in the order of m9_v20.DESC: 5203, 5207, 5213, 5219, 800T, film look (off), black and white, sepia, black and white (off), grain, date print. Lines beside an emblem may be 204 px wide, the others 300 px (FONT1). No full-width comma or stop: the fonts have no picture for them. The texts are stored in unused bytes of FONT1 (m9_v20_font.py), not in the word list: the camera's memory for fonts plus word list has 800 bytes left.",
+ "en": [
+  [
+   "Portrait film, sun, flash",
+   "Open shadows, rich blue"
+  ],
+  [
+   "Portrait film, any light",
+   "Even contrast, true skin"
+  ],
+  [
+   "Landscape film, sun",
+   "More contrast, rich yellow"
+  ],
+  [
+   "Everyday film, sun",
+   "Warm, rich yellow"
+  ],
+  [
+   "Tungsten film, night lights",
+   "Red halos, cool and soft"
+  ],
+  [
+   "20K: Portra 160/400, Ektar, Gold",
+   "Gives JPGs the colours of film"
+  ],
+  [
+   "DNG keeps the colours",
+   "Neutral greys, no tint"
+  ],
+  [
+   "DNG keeps the colours",
+   "Warm brown, aged look"
+  ],
+  [
+   "Black and white or sepia JPGs",
+   "DNG files keep the colours"
+  ],
+  [
+   "Film grain on the JPG",
+   "Weaker at high ISO"
+  ],
+  [
+   "Orange date stamp",
+   "Bottom right of the JPG"
+  ]
+ ],
+ "de": [
+  [
+   "Porträtfilm, Sonne, Blitz",
+   "Tiefen offen, Blau satt"
+  ],
+  [
+   "Porträtfilm, jedes Licht",
+   "Normalkontrast, Haut gut"
+  ],
+  [
+   "Landschaftsfilm, Sonne",
+   "Mehr Kontrast, Gelb satt"
+  ],
+  [
+   "Alltagsfilm, Sonne",
+   "Warm, Gelb, Orange satt"
+  ],
+  [
+   "Kunstlicht, Nachtlichter",
+   "Rote Höfe, kühl, weich"
+  ],
+  [
+   "20K: Portra 160/400, Ektar, Gold",
+   "Gibt JPGs die Farben von Film"
+  ],
+  [
+   "DNG bleibt farbig",
+   "Neutrale Grautöne"
+  ],
+  [
+   "DNG bleibt farbig",
+   "Warmbraun, alter Look"
+  ],
+  [
+   "JPGs in Schwarzweiß oder Sepia",
+   "DNG-Dateien bleiben farbig"
+  ],
+  [
+   "Filmkorn im JPG",
+   "Schwächer bei hoher ISO"
+  ],
+  [
+   "Oranges Datum",
+   "Unten rechts im JPG"
+  ]
+ ],
+ "fr": [
+  [
+   "Portrait, soleil, flash",
+   "Ombres claires, bleu vif"
+  ],
+  [
+   "Portrait, toute lumière",
+   "Contr. normal, peau juste"
+  ],
+  [
+   "Paysage, plein soleil",
+   "Plus de contr., jaune vif"
+  ],
+  [
+   "Film courant, soleil",
+   "Chaud, jaune et orange"
+  ],
+  [
+   "Film tungstène, la nuit",
+   "Halos rouges, froid, doux"
+  ],
+  [
+   "20K: Portra 160/400, Ektar, Gold",
+   "Couleurs de film pour les JPG"
+  ],
+  [
+   "Le DNG reste en couleur",
+   "Gris neutres, sans teinte"
+  ],
+  [
+   "Le DNG reste en couleur",
+   "Brun chaud, style ancien"
+  ],
+  [
+   "JPG en noir et blanc ou sépia",
+   "Les fichiers DNG restent en couleur"
+  ],
+  [
+   "Grain de film sur le JPG",
+   "Plus faible à haut ISO"
+  ],
+  [
+   "Date orange",
+   "En bas à droite du JPG"
+  ]
+ ],
+ "it": [
+  [
+   "Ritratto, sole, flash",
+   "Ombre aperte, blu vivi"
+  ],
+  [
+   "Ritratto, ogni luce",
+   "Toni normali, pelle vera"
+  ],
+  [
+   "Paesaggio, pieno sole",
+   "Più contrasto, giallo vivo"
+  ],
+  [
+   "Film per tutti i giorni",
+   "Caldo, giallo e arancio"
+  ],
+  [
+   "Film tungsteno, luci",
+   "Aloni rossi, freddo, tenue"
+  ],
+  [
+   "20K: Portra 160/400, Ektar, Gold",
+   "Dà ai JPG i colori della pellicola"
+  ],
+  [
+   "Il DNG resta a colori",
+   "Grigi neutri, senza tinta"
+  ],
+  [
+   "Il DNG resta a colori",
+   "Bruno caldo, foto d'epoca"
+  ],
+  [
+   "JPG in bianco e nero o seppia",
+   "I file DNG restano a colori"
+  ],
+  [
+   "Grana pellicola sul JPG",
+   "Più debole ad alti ISO"
+  ],
+  [
+   "Data arancione",
+   "In basso a destra"
+  ]
+ ],
+ "es": [
+  [
+   "Retrato, sol, flash",
+   "Sombra clara, azul vivo"
+  ],
+  [
+   "Retrato, toda luz",
+   "Contr. normal, piel fiel"
+  ],
+  [
+   "Paisaje, pleno sol",
+   "Más contr., amarillo vivo"
+  ],
+  [
+   "Uso diario, sol",
+   "Cálido, amarillo, naranja"
+  ],
+  [
+   "Tungsteno, luz nocturna",
+   "Halos rojos, frío y suave"
+  ],
+  [
+   "20K: Portra 160/400, Ektar, Gold",
+   "Da a los JPG los colores de película"
+  ],
+  [
+   "El DNG sigue en color",
+   "Grises neutros, sin tinte"
+  ],
+  [
+   "El DNG sigue en color",
+   "Marrón cálido, foto vieja"
+  ],
+  [
+   "JPG en blanco y negro o sepia",
+   "Los archivos DNG siguen en color"
+  ],
+  [
+   "Grano de película",
+   "Más débil con ISO alto"
+  ],
+  [
+   "Fecha naranja",
+   "Abajo a la derecha"
+  ]
+ ],
+ "jp": [
+  [
+   "低感度人物ネガ 晴天",
+   "影は明るめ 青と黄が強い"
+  ],
+  [
+   "人物ネガ 光を選ばない",
+   "階調は標準的 肌は自然"
+  ],
+  [
+   "低感度風景ネガ 晴天",
+   "やや硬調 黄と青が強い"
+  ],
+  [
+   "日常用ネガ 晴天 屋外",
+   "暖かく 黄と橙が強い"
+  ],
+  [
+   "電球光用 夜の街灯向き",
+   "光源に赤い光 青く柔らか"
+  ],
+  [
+   "20K: Portra 160/400, Ektar, Gold",
+   "JPG をフィルムの色にします"
+  ],
+  [
+   "DNG はカラーのまま",
+   "ニュートラルな白黒"
+  ],
+  [
+   "DNG はカラーのまま",
+   "暖かい茶色 古い写真風"
+  ],
+  [
+   "JPG を白黒かセピアにします",
+   "DNG はカラーのまま"
+  ],
+  [
+   "フィルムの粒状感を追加",
+   "高 ISO では弱くなる"
+  ],
+  [
+   "オレンジ色の撮影日付",
+   "JPG の右下に入ります"
+  ]
+ ],
+ "zh": [
+  [
+   "低感人像負片 晴天 閃光",
+   "暗部通透 天空色彩飽滿"
+  ],
+  [
+   "人像負片 晴天陰天皆可",
+   "反差接近標準 人像自然"
+  ],
+  [
+   "低感風景負片 晴天",
+   "反差略大 色彩很飽滿"
+  ],
+  [
+   "日用負片 晴天 戶外",
+   "偏暖 橙色飽滿 暗部偏暖"
+  ],
+  [
+   "燈光型底片 適合夜景",
+   "燈光泛紅光 色調偏冷"
+  ],
+  [
+   "20K: Portra 160/400, Ektar, Gold",
+   "JPG 套用底片的色彩"
+  ],
+  [
+   "DNG 仍是彩色",
+   "中性灰階 不偏色"
+  ],
+  [
+   "DNG 仍是彩色",
+   "暖褐色調 像舊照片"
+  ],
+  [
+   "把 JPG 拍成黑白或褐色",
+   "DNG 仍是彩色"
+  ],
+  [
+   "為 JPG 加上底片顆粒",
+   "ISO 越高顆粒越輕"
+  ],
+  [
+   "橙色的拍攝日期",
+   "印在 JPG 右下角"
+  ]
+ ],
+ "zh_s": [
+  [
+   "低感人像负片 晴天 闪光",
+   "暗部通透 蓝和黄更浓"
+  ],
+  [
+   "人像负片 各种光线",
+   "反差接近标准 肤色自然"
+  ],
+  [
+   "低感风光负片 晴天",
+   "反差略大 黄和蓝很浓"
+  ],
+  [
+   "日用负片 晴天 户外",
+   "偏暖 黄橙更浓 暗部偏黄"
+  ],
+  [
+   "灯光型胶片 适合夜景",
+   "灯周围有红晕 色调偏蓝"
+  ],
+  [
+   "20K: Portra 160/400, Ektar, Gold",
+   "让 JPG 带上胶片的色彩"
+  ],
+  [
+   "DNG 仍是彩色",
+   "中性灰阶 没有色调"
+  ],
+  [
+   "DNG 仍是彩色",
+   "暖褐色调 像旧照片"
+  ],
+  [
+   "把 JPG 拍成黑白或褐色",
+   "DNG 文件仍是彩色"
+  ],
+  [
+   "给 JPG 加上胶片颗粒",
+   "ISO 越高颗粒越轻"
+  ],
+  [
+   "橙色的拍摄日期",
+   "印在 JPG 右下角"
+  ]
+ ],
+ "ru": [
+  [
+   "Портрет, солнце",
+   "Синий и жёлтый ярче"
+  ],
+  [
+   "Портрет, любой свет",
+   "Контраст стандартный"
+  ],
+  [
+   "Пейзаж, солнце",
+   "Жёлтый и синий ярче"
+  ],
+  [
+   "На каждый день, днём",
+   "Тёплый, жёлтый ярче"
+  ],
+  [
+   "Под лампы, огни ночи",
+   "Красный ореол, холод"
+  ],
+  [
+   "20K: Portra 160/400, Ektar, Gold",
+   "Цвета плёнки в JPG"
+  ],
+  [
+   "DNG остаётся цветным",
+   "Нейтральный серый"
+  ],
+  [
+   "DNG остаётся цветным",
+   "Тёплый коричневый тон"
+  ],
+  [
+   "JPG в ч/б или сепии",
+   "Файлы DNG остаются цветными"
+  ],
+  [
+   "Зерно плёнки в JPG",
+   "Слабее на высоких ISO"
+  ],
+  [
+   "Оранжевая дата",
+   "Справа внизу в JPG"
+  ]
+ ]
+}

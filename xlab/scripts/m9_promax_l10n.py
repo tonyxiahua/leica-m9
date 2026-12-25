@@ -19,6 +19,7 @@ blobs 4-byte aligned in directory order. Re-packing the unchanged base reproduce
 from __future__ import annotations
 
 import json
+import os
 import struct
 import sys
 from pathlib import Path
@@ -111,13 +112,25 @@ def apply_text(trans: bytes, data: dict) -> tuple[bytes, list[dict]]:
 
 def load_inputs(path: Path = DATA):
     data = json.load(open(path, encoding="utf-8"))
+    if "_from" in data:                                   # an edition's file: another text file with single keys replaced
+        over = data
+        data = json.load(open(path.parent / over.pop("_from"), encoding="utf-8"))
+        for addr, slot in over.pop("_bf547_text", {}).items():
+            data["_bf547_text"][addr] = dict(data["_bf547_text"][addr], **slot)
+        data.update(over)
     _g, pol, st, base = fl.stock_luts()
     bid = data.get("_base", pol["bases"][0]["id"])
     base = g.Base(next(b for b in pol["bases"] if b["id"] == bid), st.key)
     base.id = bid
     extra = {k: data[k] for k in ("_bf547_text", "_bf547_info_i18n", "_bf547_info_iso", "_bf547_info_grid", "_bf547_info_dots",
-                                   "_bf547_menu_order", "_bf547_menu_tabs", "_bf547_about", "_bf547_v17", "_bf547_v18", "_qr_url", "_film_looks")
+                                   "_bf547_menu_order", "_bf547_menu_tabs", "_bf547_about", "_bf547_v17", "_bf547_v18", "_bf547_v20", "_qr_url", "_film_looks",
+                                   "_edition", "_about_version")
              if k in data}
+    # an edition of XLAB 20 (scripts/m9_v20_edition.py): named here, before the XLAB 20 scripts are loaded
+    ed = extra.get("_edition", "")
+    if ed or os.environ.get("M9_EDITION"):
+        if os.environ.setdefault("M9_EDITION", ed) != ed or any(m in sys.modules for m in ("m9_v20", "m9_v20_looks", "m9_v20_font")):
+            raise SystemExit("the edition of this text file and M9_EDITION differ, or the XLAB 20 scripts are loaded already")
     data = {k: v for k, v in data.items() if not k.startswith("_")}
     data.update(extra)
     return st, base, data
@@ -150,6 +163,8 @@ def make(st, base, data):
 def _make(st, base, data):
     data = dict(data)
     slots = data.pop("_bf547_text", {})
+    edition = data.pop("_edition", "")                    # an edition of XLAB 20: load_inputs has named it
+    about_version = data.pop("_about_version", "")        # the number of the about page, when the version text does not end in it
     info_i18n = data.pop("_bf547_info_i18n", False)
     info_iso = data.pop("_bf547_info_iso", False)
     info_grid = data.pop("_bf547_info_grid", False)
@@ -160,6 +175,7 @@ def _make(st, base, data):
     v17 = data.pop("_bf547_v17", False)                   # XLAB 17: page icons, new about page, white balance list, INFO icons
     v18 = data.pop("_bf547_v18", False)                   # XLAB 18: XLAB 17 with Daylight, Tungsten first and no "3100 K"
     qr_url = data.pop("_qr_url", "")                      # XLAB 19: the address of the QR code on the about page
+    v20 = data.pop("_bf547_v20", False)                   # XLAB 20: film page with descriptions and emblems, black and white row
     film_looks = data.pop("_film_looks", True)
     pm = {"promax_v1.2": "v1.2", "promax_v1.3": "v1.3"}.get(getattr(base, "id", ""))   # XLAB on Pro Max v1.2 / v1.3
     v12 = pm is not None
@@ -215,12 +231,29 @@ def _make(st, base, data):
             if not (menu_tabs and about and info_dots):
                 raise SystemExit("_bf547_v17 needs _bf547_menu_tabs, _bf547_about and _bf547_info_dots")
             import m9_v17
-            ver = next(iter(slots.values()))["new"].split()[-1]      # "XLAB 17" -> "17", the number the about page shows
+            ver = about_version or next(iter(slots.values()))["new"].split()[-1]      # "XLAB 17" -> "17", the number the about page shows
             if qr_url and not v18:
                 raise SystemExit("_qr_url needs _bf547_v18")
+            if edition:                                       # an edition says what it is where the page says "XLAB Version"
+                import m9_v20_edition
+                m9_v17.AB_VER = m9_v20_edition.about_label(base.leaf("GUI/FONT1"))
             bf = m9_v17.apply(bf, ver, m9_v17.WB_ORDER18 if v18 else None, qr_url or None)
         elif v18 or qr_url:
             raise SystemExit("_bf547_v18 and _qr_url need _bf547_v17")
+        if v20:
+            if not (v17 and v18 and qr_url):
+                raise SystemExit("_bf547_v20 needs XLAB 19 (_bf547_v17, _bf547_v18, _qr_url)")
+            import m9_v20
+            import m9_v20_font
+            import m9_v20_looks
+            if film_looks:
+                raise SystemExit("_bf547_v20 writes its own film looks: _film_looks must be false")
+            font, chars, block = m9_v20_font.apply(base.leaf("GUI/FONT1"))
+            luts0 = base.leaf("LUTS/PROCESS/LUTS")
+            luts = m9_v20_looks.apply(luts0)                  # the four Vision3 looks in the places of look values 1, 3, 4, 5
+            bf = m9_v20.apply(bf, chars, block, (m9_v20_looks.thumb_mats(luts0), m9_v20_looks.thumb_mats(luts)))
+            set_leaf(tree, "GUI/FONT1", font)
+            set_leaf(tree, "LUTS/PROCESS/LUTS", luts)
         set_leaf(tree, "BF547", bf)
     return build_wad(tree), trans, log
 

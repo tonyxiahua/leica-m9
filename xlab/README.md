@@ -22,11 +22,21 @@
 | **XLAB 17**（tag `xlab-17`，有 Release） | 2026-12-20 | v1.3 | 页名四个字加图标；关于页新版式（字标、Leica M9、点阵版本号）；白平衡列表改成日光、3100 K、色温设定在前；INFO 页用图标显示白平衡、胶片风格、颗粒 | 已刷，功能正常（没有逐项报告） |
 | XLAB 18 | 2026-12-20 | v1.3 | 白平衡列表改成日光、白炽灯、色温设定在前，去掉“3100 K”（十项都是原厂的项，只调换先后） | 没刷，被 19 取代；模拟器里全部通过 |
 | **XLAB 19**（tag `xlab-19`，有 Release） | 2026-12-21 | v1.3 | XLAB 18 的白平衡列表；关于页加二维码，扫出来是 `https://xlabfilm.com/support/leica-m9` | 已刷，刷机成功（2026-12-22，没有逐项报告） |
+| XLAB 20 | 2026-12-23 | v1.3 | 胶片模拟页四行（胶片风格、黑白、颗粒效果、日期水印），每项有标志和两行说明；胶片风格六项：关闭、5207、5219、800T、Pro 400H、X-TRA 400；四款的色彩数据按胶片数据表推出 | 没有发布。换款之前的一份（5203、5207、5213、5219、800T）刷进过相机：能开机、进菜单（2026-12-24，没有逐项报告） |
+| **XLAB 20 Kodok 版**（tag `xlab-20k`，有 Release） | 2026-12-24 | v1.3 | XLAB 20 的界面；胶片风格换成 Portra 160、Portra 400、Ektar 100、Gold 200、800T；固件一行 `XLAB20K`，关于页 Kodok Edition | 没有实机报告；门禁和模拟器通过 |
+| **XLAB 20 Fujifolm 版**（tag `xlab-20f`，有 Release） | 2026-12-24 | v1.3 | 同上；C200、Pro 400H、X-TRA 400、Velvia 100、800T；`XLAB20F`，Fujifolm Edition | 没有实机报告；门禁和模拟器通过 |
+| **XLAB 20 黑白版**（tag `xlab-20m`，有 Release） | 2026-12-24 | v1.3 | 同上；Tri-X 200、400、1600、3200（减感一档、正常、增感两档、三档）、800T；`XLAB20M`，Mono Edition | 没有实机报告；门禁和模拟器通过 |
+| **XLAB 20 褐色版**（tag `xlab-20s`，有 Release） | 2026-12-24 | v1.3 | 同上；黑白版的四款加褐色调（Sepia 200、400、1600、3200）、800T；`XLAB20S`，Sepia Edition | 没有实机报告；门禁和模拟器通过 |
 
 SHA-256（按[自己生成](#自己生成)的步骤，结果应当逐字节相同）：
 
 | 版本 | SHA-256 |
 |---|---|
+| XLAB 20 Kodok 版 | `2a254880734a86b1b5f13901271e60414c0c292551bf844ffcd0802cc2a1c3b4` |
+| XLAB 20 Fujifolm 版 | `c002015f28bca1eecdb4cd0e1f0b59b8d07beceea704724741557b134966b885` |
+| XLAB 20 黑白版 | `ec5ea615ddafaf0a4a186079cd64c1c27b933b8f918858168433323ac095f75b` |
+| XLAB 20 褐色版 | `a9610d3d4633be32d585bdc7949ede2f21280a7eb35918a651e92cdfcab5f5e6` |
+| XLAB 20（没有发布） | `9f9c5329255e4b1950de67857000db9f5cc1b86cb98104d7de67223d6dcf3f92` |
 | XLAB 19 | `d7200f1bf089a05f2187a6c33b4d9ac80ced6d59c6358485c7b9e03aced8c4fd` |
 | XLAB 18 | `2e53ea0ce661b9101249adeafb6c66e31733b27ea87c164c7e487337dfe074a7` |
 | XLAB 17 | `0c19c56d5da203c3582dd82c940cd2f6ba370bfcab77f698e5e8e8c0323f9306` |
@@ -40,6 +50,9 @@ SHA-256（按[自己生成](#自己生成)的步骤，结果应当逐字节相�
 
 ## 还没确认的事
 
+- XLAB 20 的四个胶片版本（Kodok 版、Fujifolm 版、黑白版、褐色版）没有实机报告：没有经写卡工具写过卡，也没有刷机的记录。模拟器里看过的是界面（胶片页的选项、标志、说明，INFO 页，固件一行和关于页，关机再开设置保留）；模拟器不跑拍照，四个版本的 16 款胶片风格拍出来是什么样，没有在相机上对过。
+- 胶片风格的数据是在电脑上按数据表换算的，和真实胶片冲扫出来的照片没有对比过。Fujifolm 版的 Velvia 100 是反转片，推导方法对它不太合适，数据存疑；黑白版的矩阵偏重相机的蓝色通道，高感光度下噪点可能更明显（推断）。
+- 胶片模拟页的新代码放在原厂没有任何引用的例程里，这一点只有静态证据（逐字节扫描没有调用、跳转、指针指进去）；模拟器不跑拍照和 JPG 流程。
 - XLAB 19 实机只有“刷机成功”一句报告；固件一行的版本号、白平衡列表的新顺序没有逐项对过。手机对着相机的真实屏幕能不能扫出二维码，没有单独的报告（模拟器的截图九种语言都读得出网址）。
 - XLAB 17 实机只有“显示 XLAB 17、功能正常”一句报告；分类页、九种语言、白平衡列表、INFO 页的图标没有逐项对过。XLAB 16 没有实机报告。
 - “手动”白平衡要对着白色表面拍一张，模拟器没有传感器，这条流程在模拟器里走不了，实机上没有单独的报告；“3100 K”实拍出来的色温也没有对过。
@@ -65,7 +78,12 @@ SHA-256（按[自己生成](#自己生成)的步骤，结果应当逐字节相�
 | `scripts/m9_gate.py`、`safety/` | 刷前门禁和安全策略，见 [safety/README.md](safety/README.md) |
 | `scripts/m9_card_prep.py` | 写 SD 卡的唯一入口：当场重跑门禁，写完回读校验 |
 | `scripts/m9_emu_*.py`、`emu_lab/` | 驱动上游模拟器做升级、走菜单、截图；验证记录和截图 |
-| `scripts/m9_film_looks.py`、`film_looks/` | XLAB 13 及以前的胶片风格（XLAB 14 起不用） |
+| `scripts/m9_film_looks.py`、`film_looks/looks.json` | XLAB 13 及以前的胶片风格（XLAB 14 起不用）；其中的胶片处理链 XLAB 20 仍在用 |
+| `scripts/m9_v20.py`、`m9_v20_font.py`、`m9_v20_pieces.py`、`m9_v20_looks.py`、`m9_rooms.py` | XLAB 20：胶片模拟页（四行、说明区、标志）、放说明文字和标志字形的字库、把四款胶片风格写进色彩数据文件及其门禁规则、找没有入口的旧例程 |
+| `scripts/m9_v20_edition.py`、`l10n/v20_editions.json`、`l10n/promax20_<版本>_l10n.json`、`v20_desc_<版本>.json`、`v20_pieces_<版本>.json` | XLAB 20 的四个胶片版本（kodak、fuji、mono、sepia）：每个版本的四款、名字、标志、说明文字 |
+| `scripts/m9_vision3.py`、`m9_fuji.py`、`m9_kodak.py`、`m9_bw.py`、`film_looks/*.json` | 胶片风格的数据和推导：Vision3、富士、柯达（由 spektrafilm 的数据推出，CC BY-SA 4.0）和黑白 Tri-X（按厂商数据表）。许可见 [film_looks/LICENSE.md](film_looks/LICENSE.md) |
+| `scripts/m9_vision3_samples.py` | 把一张相机标准 JPG 在电脑上过一遍某款风格，出样片（不是相机拍的） |
+| `scripts/m9_emu_v20.py` | 在模拟器里走 XLAB 20 的胶片页、黑白、INFO 页和关机再开 |
 | `tests/` | 门禁和补丁的自动测试 |
 
 主控程序的补丁都用上游的小汇编器 `tools/bfasm.py` 生成，每条指令再用反汇编器核对。
@@ -84,7 +102,7 @@ python3 scripts/m9_promax_l10n.py build output/m9_v1216_promax13_xlab_v19.upd l1
 python3 -m unittest discover -s tests
 ```
 
-门禁通过才会写出文件。XLAB 16 把数据文件换成 `l10n/promax16_l10n.json`，XLAB 15 换成 `l10n/promax13_l10n.json`，XLAB 14 换成 `l10n/promax12_l10n.json`。测试要三个基础包都在；另有 5 项用更早期试验的升级包，仓库里没有，会报找不到文件。XLAB 13 及以前的胶片风格还要把 [spektrafilm](https://github.com/andreavolpato/spektrafilm) 克隆到 `third_party/spektrafilm`。
+门禁通过才会写出文件。XLAB 20 的四个胶片版本：`python3 scripts/m9_promax_l10n.py build output/m9_v1216_promax13_xlab_v20_kodak.upd l10n/promax20_kodak_l10n.json`（`kodak` 换成 `fuji`、`mono`、`sepia`；XLAB 20 本身用 `l10n/promax20_l10n.json`），结果应当和上表的 SHA-256 相同。胶片数据已经在 `film_looks/*.json` 里，出包不需要 spektrafilm；要重新推导才需要把它的数据放到 `third_party/spektrafilm`。XLAB 16 把数据文件换成 `l10n/promax16_l10n.json`，XLAB 15 换成 `l10n/promax13_l10n.json`，XLAB 14 换成 `l10n/promax12_l10n.json`。测试要三个基础包都在；另有 5 项用更早期试验的升级包，仓库里没有，会报找不到文件。XLAB 13 及以前的胶片风格还要把 [spektrafilm](https://github.com/andreavolpato/spektrafilm) 克隆到 `third_party/spektrafilm`。
 
 写卡（卡要 FAT32、根目录没有别的升级文件）：
 
@@ -110,5 +128,6 @@ python3 scripts/m9_card_prep.py upd output/m9_v1216_promax13_xlab_v19.upd --volu
 ## 许可
 
 - 本目录的代码和文档采用和上游相同的 MIT 许可。
+- `film_looks/vision3.json`、`fuji.json`、`kodak.json`（XLAB 20 各版本的胶片风格）同样由 spektrafilm 的胶片数据推导，按 CC BY-SA 4.0 署名并以相同许可提供；`bw.json` 直接取自厂商数据表。详见 [film_looks/LICENSE.md](film_looks/LICENSE.md)。
 - `film_looks/looks.json` 由 spektrafilm 的胶片数据（CC BY-SA 4.0，Andrea Volpato；原始测量来自柯达、富士的技术数据表）推算而来，是改编内容，同样按 CC BY-SA 4.0 提供，见 [film_looks/README.md](film_looks/README.md) 和 `film_reference/SPEKTRAFILM_LICENSE.txt`。
 - 徕卡固件的版权归 Leica Camera AG 所有，仓库里不放原厂文件和由它生成的升级文件。

@@ -1,0 +1,417 @@
+{
+ "_about": "XLAB 20: the two lines under each item (for a film look, black and white, sepia: line 1 = what it is and the light it suits, line 2 = what the picture looks like) of the film simulation page, by language (order of the Language setting: en de fr it es jp zh zh_s ru). Items in the order of m9_v20.DESC: 5203, 5207, 5213, 5219, 800T, film look (off), black and white, sepia, black and white (off), grain, date print. Lines beside an emblem may be 204 px wide, the others 300 px (FONT1). No full-width comma or stop: the fonts have no picture for them. The texts are stored in unused bytes of FONT1 (m9_v20_font.py), not in the word list: the camera's memory for fonts plus word list has 800 bytes left.",
+ "en": [
+  [
+   "Tri-X, pull 1, ISO 200",
+   "Sepia, soft contrast"
+  ],
+  [
+   "Tri-X as rated, ISO 400",
+   "Sepia, gentle contrast"
+  ],
+  [
+   "Tri-X, push 2, ISO 1600",
+   "Sepia, strong contrast"
+  ],
+  [
+   "Tri-X, push 3, ISO 3200",
+   "Sepia, hard contrast"
+  ],
+  [
+   "Tungsten film, night lights",
+   "Red halos, cool and soft"
+  ],
+  [
+   "20S: Tri-X sepia 200 - 3200",
+   "Gives JPGs the colours of film"
+  ],
+  [
+   "DNG keeps the colours",
+   "Neutral greys, no tint"
+  ],
+  [
+   "DNG keeps the colours",
+   "Warm brown, aged look"
+  ],
+  [
+   "Black and white or sepia JPGs",
+   "DNG files keep the colours"
+  ],
+  [
+   "Film grain on the JPG",
+   "Weaker at high ISO"
+  ],
+  [
+   "Orange date stamp",
+   "Bottom right of the JPG"
+  ]
+ ],
+ "de": [
+  [
+   "Tri-X, Pull 1, ISO 200",
+   "Sepia, weich"
+  ],
+  [
+   "Tri-X normal, ISO 400",
+   "Sepia, sanfter Kontrast"
+  ],
+  [
+   "Tri-X, Push 2, ISO 1600",
+   "Sepia, kräftig"
+  ],
+  [
+   "Tri-X, Push 3, ISO 3200",
+   "Sepia, hart"
+  ],
+  [
+   "Kunstlicht, Nachtlichter",
+   "Rote Höfe, kühl, weich"
+  ],
+  [
+   "20S: Tri-X sepia 200 - 3200",
+   "Gibt JPGs die Farben von Film"
+  ],
+  [
+   "DNG bleibt farbig",
+   "Neutrale Grautöne"
+  ],
+  [
+   "DNG bleibt farbig",
+   "Warmbraun, alter Look"
+  ],
+  [
+   "JPGs in Schwarzweiß oder Sepia",
+   "DNG-Dateien bleiben farbig"
+  ],
+  [
+   "Filmkorn im JPG",
+   "Schwächer bei hoher ISO"
+  ],
+  [
+   "Oranges Datum",
+   "Unten rechts im JPG"
+  ]
+ ],
+ "fr": [
+  [
+   "Tri-X retenu 1 IL, ISO 200",
+   "Sépia, doux"
+  ],
+  [
+   "Tri-X nominal, ISO 400",
+   "Sépia, contraste doux"
+  ],
+  [
+   "Tri-X poussé 2 IL, 1600",
+   "Sépia, contraste fort"
+  ],
+  [
+   "Tri-X poussé 3 IL, 3200",
+   "Sépia, dur"
+  ],
+  [
+   "Film tungstène, la nuit",
+   "Halos rouges, froid, doux"
+  ],
+  [
+   "20S: Tri-X sepia 200 - 3200",
+   "Couleurs de film pour les JPG"
+  ],
+  [
+   "Le DNG reste en couleur",
+   "Gris neutres, sans teinte"
+  ],
+  [
+   "Le DNG reste en couleur",
+   "Brun chaud, style ancien"
+  ],
+  [
+   "JPG en noir et blanc ou sépia",
+   "Les fichiers DNG restent en couleur"
+  ],
+  [
+   "Grain de film sur le JPG",
+   "Plus faible à haut ISO"
+  ],
+  [
+   "Date orange",
+   "En bas à droite du JPG"
+  ]
+ ],
+ "it": [
+  [
+   "Tri-X pull 1 stop, ISO 200",
+   "Seppia, morbido"
+  ],
+  [
+   "Tri-X nominale, ISO 400",
+   "Seppia, contrasto dolce"
+  ],
+  [
+   "Tri-X push 2 stop, 1600",
+   "Seppia, contrasto forte"
+  ],
+  [
+   "Tri-X push 3 stop, 3200",
+   "Seppia, duro"
+  ],
+  [
+   "Film tungsteno, luci",
+   "Aloni rossi, freddo, tenue"
+  ],
+  [
+   "20S: Tri-X sepia 200 - 3200",
+   "Dà ai JPG i colori della pellicola"
+  ],
+  [
+   "Il DNG resta a colori",
+   "Grigi neutri, senza tinta"
+  ],
+  [
+   "Il DNG resta a colori",
+   "Bruno caldo, foto d'epoca"
+  ],
+  [
+   "JPG in bianco e nero o seppia",
+   "I file DNG restano a colori"
+  ],
+  [
+   "Grana pellicola sul JPG",
+   "Più debole ad alti ISO"
+  ],
+  [
+   "Data arancione",
+   "In basso a destra"
+  ]
+ ],
+ "es": [
+  [
+   "Tri-X, pull 1, ISO 200",
+   "Sepia, suave"
+  ],
+  [
+   "Tri-X nominal, ISO 400",
+   "Sepia, contraste suave"
+  ],
+  [
+   "Tri-X forzado 2 pasos",
+   "Sepia, contraste fuerte"
+  ],
+  [
+   "Tri-X forzado 3 pasos",
+   "Sepia, duro"
+  ],
+  [
+   "Tungsteno, luz nocturna",
+   "Halos rojos, frío y suave"
+  ],
+  [
+   "20S: Tri-X sepia 200 - 3200",
+   "Da a los JPG los colores de película"
+  ],
+  [
+   "El DNG sigue en color",
+   "Grises neutros, sin tinte"
+  ],
+  [
+   "El DNG sigue en color",
+   "Marrón cálido, foto vieja"
+  ],
+  [
+   "JPG en blanco y negro o sepia",
+   "Los archivos DNG siguen en color"
+  ],
+  [
+   "Grano de película",
+   "Más débil con ISO alto"
+  ],
+  [
+   "Fecha naranja",
+   "Abajo a la derecha"
+  ]
+ ],
+ "jp": [
+  [
+   "Tri-X プル1段 ISO 200",
+   "セピア調 ソフト"
+  ],
+  [
+   "Tri-X 標準 ISO 400",
+   "セピア調 やわらかめ"
+  ],
+  [
+   "Tri-X 2段プッシュ 1600",
+   "セピア調 硬調"
+  ],
+  [
+   "Tri-X 3段プッシュ 3200",
+   "セピア調 とても硬調"
+  ],
+  [
+   "電球光用 夜の街灯向き",
+   "光源に赤い光 青く柔らか"
+  ],
+  [
+   "20S: Tri-X sepia 200 - 3200",
+   "JPG をフィルムの色にします"
+  ],
+  [
+   "DNG はカラーのまま",
+   "ニュートラルな白黒"
+  ],
+  [
+   "DNG はカラーのまま",
+   "暖かい茶色 古い写真風"
+  ],
+  [
+   "JPG を白黒かセピアにします",
+   "DNG はカラーのまま"
+  ],
+  [
+   "フィルムの粒状感を追加",
+   "高 ISO では弱くなる"
+  ],
+  [
+   "オレンジ色の撮影日付",
+   "JPG の右下に入ります"
+  ]
+ ],
+ "zh": [
+  [
+   "Tri-X 降感一級 ISO 200",
+   "褐色調 反差柔和"
+  ],
+  [
+   "Tri-X 標準 ISO 400",
+   "褐色調 反差適中"
+  ],
+  [
+   "Tri-X 增感二級 ISO 1600",
+   "褐色調 反差大"
+  ],
+  [
+   "Tri-X 增感三級 ISO 3200",
+   "褐色調 反差很大"
+  ],
+  [
+   "燈光型底片 適合夜景",
+   "燈光泛紅光 色調偏冷"
+  ],
+  [
+   "20S: Tri-X sepia 200 - 3200",
+   "JPG 套用底片的色彩"
+  ],
+  [
+   "DNG 仍是彩色",
+   "中性灰階 不偏色"
+  ],
+  [
+   "DNG 仍是彩色",
+   "暖褐色調 像舊照片"
+  ],
+  [
+   "把 JPG 拍成黑白或褐色",
+   "DNG 仍是彩色"
+  ],
+  [
+   "為 JPG 加上底片顆粒",
+   "ISO 越高顆粒越輕"
+  ],
+  [
+   "橙色的拍攝日期",
+   "印在 JPG 右下角"
+  ]
+ ],
+ "zh_s": [
+  [
+   "Tri-X 减感一档 ISO 200",
+   "褐色调 反差柔和"
+  ],
+  [
+   "Tri-X 正常冲洗 ISO 400",
+   "褐色调 反差适中"
+  ],
+  [
+   "Tri-X 增感两档 ISO 1600",
+   "褐色调 反差大"
+  ],
+  [
+   "Tri-X 增感三档 ISO 3200",
+   "褐色调 反差很大"
+  ],
+  [
+   "灯光型胶片 适合夜景",
+   "灯周围有红晕 色调偏蓝"
+  ],
+  [
+   "20S: Tri-X sepia 200 - 3200",
+   "让 JPG 带上胶片的色彩"
+  ],
+  [
+   "DNG 仍是彩色",
+   "中性灰阶 没有色调"
+  ],
+  [
+   "DNG 仍是彩色",
+   "暖褐色调 像旧照片"
+  ],
+  [
+   "把 JPG 拍成黑白或褐色",
+   "DNG 文件仍是彩色"
+  ],
+  [
+   "给 JPG 加上胶片颗粒",
+   "ISO 越高颗粒越轻"
+  ],
+  [
+   "橙色的拍摄日期",
+   "印在 JPG 右下角"
+  ]
+ ],
+ "ru": [
+  [
+   "Tri-X, пулл 1, ISO 200",
+   "Сепия, мягкий"
+  ],
+  [
+   "Tri-X, норма, ISO 400",
+   "Сепия, норма"
+  ],
+  [
+   "Tri-X, пуш 2, ISO 1600",
+   "Сепия, контраст"
+  ],
+  [
+   "Tri-X, пуш 3, ISO 3200",
+   "Сепия, жёсткий"
+  ],
+  [
+   "Под лампы, огни ночи",
+   "Красный ореол, холод"
+  ],
+  [
+   "20S: Tri-X sepia 200 - 3200",
+   "Цвета плёнки в JPG"
+  ],
+  [
+   "DNG остаётся цветным",
+   "Нейтральный серый"
+  ],
+  [
+   "DNG остаётся цветным",
+   "Тёплый коричневый тон"
+  ],
+  [
+   "JPG в ч/б или сепии",
+   "Файлы DNG остаются цветными"
+  ],
+  [
+   "Зерно плёнки в JPG",
+   "Слабее на высоких ISO"
+  ],
+  [
+   "Оранжевая дата",
+   "Справа внизу в JPG"
+  ]
+ ]
+}

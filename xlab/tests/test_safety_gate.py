@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 import struct
 import sys
+import atexit
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -26,6 +28,7 @@ POLICY = g.load_policy()
 ST = g.Stock(POLICY)
 OUT = LAB / "output"
 TMP = Path(tempfile.mkdtemp(prefix="m9gate_"))
+atexit.register(shutil.rmtree, TMP, ignore_errors=True)    # about 1 GB of packages a run; it used to stay behind and filled the disk (2026-12-23)
 
 
 def variant(name: str, edit) -> Path:
@@ -53,6 +56,11 @@ def gate(p: Path, legacy: bool = False) -> dict:
 
 def failed(res: dict) -> set[str]:
     return {x["id"] for x in res["gates"] if x["status"] == "FAIL"}
+
+
+def v17_opts(img: bytes, tab: int, n: int) -> list:
+    """n + 1 option records (label, value, icon, flags, sub-editor) of a menu list"""
+    return [struct.unpack_from("<5I", img, tab - 0x20000 + i * 20) for i in range(n + 1)]
 
 
 class GateAccepts(unittest.TestCase):
@@ -1022,12 +1030,15 @@ class GateBase13(unittest.TestCase):
         b0, b1, b2, b3, b4, b5 = self.stages()
         _b0, _b4, b6, b7 = self.stages16()
         order = [self.OFF, "INFO 页标题跟随语言", "INFO 页左下卡片显示 ISO", "INFO 页曝光指示", "主菜单分组重排",
-                 "菜单分类页", "XLAB FILM 关于页", self.V17, self.V18, self.V19]
-        self.assertEqual(list(self.sets), order)
+                 "菜单分类页", "XLAB FILM 关于页", self.V17, self.V18, self.V19, self.V20]
+        # after them the editions of XLAB 20 (test_xlab20_editions), each in the stead of XLAB 20's set
+        self.assertEqual(list(self.sets)[:len(order)], order)
+        self.assertTrue(all(x.get("alternative_to") == self.V20 for x in list(self.sets.values())[len(order):]))
         b8, b9 = self.stage18()[2:]
         b10 = self.stage19()[3]
+        b11 = self.stage20()[2]
         for name, (a, b) in zip(order, [(b0, b1), (b1, b2), (b2, b3), (b3, b4), (b4, b5), (b4, b6), (b6, b7), (b7, b8), (b8, b9),
-                                        (b9, b10)]):
+                                        (b9, b10), (b10, b11)]):
             for p in self.sets[name]["patches"]:
                 o, n = int(p["addr"], 16) - 0x20000, len(p["new"]) // 2
                 self.assertEqual(b[o:o + n].hex(), p["new"], (name, p["addr"]))
@@ -1483,6 +1494,352 @@ class GateBase13(unittest.TestCase):
         mixed = bytearray(b9)                                                    # XLAB 18 with XLAB 19's data room only
         mixed[v.RW - 0x20000:v.RW_END - 0x20000] = b10[v.RW - 0x20000:v.RW_END - 0x20000]
         self.assertEqual(variant("pm13_x19_mixed", mixed)["verdict"], "FAIL")
+
+    # ---------------------------------------------------------------- XLAB 20
+    V20 = "XLAB 20：胶片页的说明和标志，黑白单列一行"
+
+    def stage20(self):
+        """-> base program, XLAB 19's, XLAB 20's, the new FONT1, {piece: (character, w, h)}, offset of the text block"""
+        import m9_v17
+        import m9_v20
+        import m9_v20_font
+        b0, b7, _b9, b10 = self.stage19()
+        font, chars, block = m9_v20_font.apply(self.base.leaf("GUI/FONT1"))
+        return (b0, b10, m9_v20.apply(m9_v17.apply(b7, "20", m9_v17.WB_ORDER18, self.QR19), chars, block, self.mats20()),
+                font, chars, block)
+
+    def mats20(self):
+        """the small picture's matrices of the base's colour data and of XLAB 20's"""
+        import m9_v20_looks as lk
+        luts = self.base.leaf("LUTS/PROCESS/LUTS")
+        return lk.thumb_mats(luts), lk.thumb_mats(lk.apply(luts))
+
+    def x20_variant(self, name, bf=None, font=None, trans=None, luts=None, recipe="promax20_l10n.json"):
+        import m9_promax_l10n as l10n
+        st, base, data = l10n.load_inputs(LAB / "l10n" / recipe)
+        tree = l10n.parse_wad(l10n.make(st, base, data)[0])
+        for leaf, val in (("BF547", bf), ("GUI/FONT1", font), ("GUI/TRANS", trans), ("LUTS/PROCESS/LUTS", luts)):
+            if val is not None:
+                l10n.set_leaf(tree, leaf, bytes(val))
+        q = TMP / f"{name}.upd"
+        q.write_bytes(g.seal_upd(l10n.build_wad(tree), ST.key))
+        return q
+
+    def test_xlab20_package(self):
+        import m9_promax_l10n as l10n
+        st, base, data = l10n.load_inputs(LAB / "l10n" / "promax20_l10n.json")
+        dec, trans, _log = l10n.make(st, base, data)
+        p = TMP / "pm13_xlab20.upd"
+        p.write_bytes(g.seal_upd(dec, ST.key))
+        r = gate(p, legacy=True)
+        self.assertEqual(r["verdict"], "PASS", [x for x in r["gates"] if x["errors"]])
+        self.assertEqual((r["reference"], r["level"]), ("promax_v1.3", "L3"))
+        self.assertEqual(sorted(r["changed"]), ["BF547", "GUI/FONT1", "GUI/TRANS", "LUTS/PROCESS/LUTS"])
+        self.assertEqual(self.sets[self.V20]["requires"], [self.V19])
+        # the legacy tests cannot read v1.3's colour data; the rule of G5 stands in for them, and says so
+        self.assertEqual(len([n for n in r["notes"] if "交由 G5 的色彩数据规则判定" in n]), 3)
+        # the word list did not grow: fonts and word list still fit in front of the grain effect's memory
+        _s, _b, d19 = l10n.load_inputs(LAB / "l10n" / "promax19_l10n.json")
+        self.assertLessEqual(len(trans), len(l10n.make(st, base, d19)[1]))
+        self.assertLessEqual(r["gui_ram_used"], POLICY["gui_ram"]["room"]["promax_v1.3"])
+        with self.assertRaises(SystemExit):                                      # the code needs XLAB 19
+            l10n.make(st, base, dict(data, _qr_url=""))
+
+    def test_v20_film_page(self):
+        import m9_menu_tabs as mt
+        import m9_rooms
+        import m9_v17
+        import m9_v20 as v
+        b0, b10, b11, font, chars, block = self.stage20()
+        at = lambda a, fmt: struct.unpack_from(fmt, b11, a - 0x20000)
+        k = v.check(m9_v17.apply(self.stage19()[1], "20", m9_v17.WB_ORDER18, self.QR19))
+        lay = v.layout(b10, k, chars, block)
+        pos = lay["pos"]
+        # the page: four rows and the end record, in a new table; upstream's table of three stays
+        rows = [at(pos["film"] + i * 32, "<8I") for i in range(5)]
+        self.assertEqual([r[1] for r in rows[:4]], [v.LOOK_ID, v.BW_ID, v.GRAIN_ID, v.DATE_ID])
+        self.assertEqual(rows[4][:3], (0, 0, 1))
+        old_rows = [struct.unpack_from("<8I", b10, mt.FILM - 0x20000 + i * 32) for i in range(3)]
+        self.assertEqual([rows[2], rows[3]], old_rows[1:])
+        self.assertEqual(rows[0], old_rows[0][:5] + (pos["look_opts"],) + old_rows[0][6:])
+        # the film look: six options in a new list; upstream's list of three stays, only its own unused page table points to it
+        looks = v17_opts(b11, pos["look_opts"], 6)
+        self.assertEqual([(mt._cstr(b11, o[0]), o[1]) for o in looks[:6]],
+                         [("Off", 0), ("5207", 5), ("5219", 4), ("800T", 2), ("Pro 400H", 1), ("X-TRA 400", 3)])
+        self.assertEqual(looks[6][0], 0)
+        self.assertEqual(b11[v.LOOK_TAB - 0x20000:][:80], b10[v.LOOK_TAB - 0x20000:][:80])
+        self.assertEqual([0x20000 + i for i in range(0, len(b11) - 3, 2) if struct.unpack_from("<I", b11, i)[0] == v.LOOK_TAB], [mt.FILM + 0x14])
+        self.assertEqual(sorted(0x20000 + i for i in range(0, len(b11) - 3, 2) if struct.unpack_from("<I", b11, i)[0] == pos["look_opts"]),
+                         sorted([pos["film"] + 0x14, v.INFO_CARD]))
+        self.assertEqual(at(k["look_li"], "<4H"), (0xE10C, pos["look_opts"] & 0xFFFF, 0xE14C, pos["look_opts"] >> 16))   # INFO page: P4
+        # stored looks 1, 3, 4 are no longer read back as other looks: three conditional moves are NOPs, the rest stays
+        o, e = v.SP_PUT - 0x20000, v.SP_PUT - 0x20000 + len(bytes.fromhex(v.SP_OLD))
+        want = bytearray(b10[o:e])
+        for m in v.SP_MOVES:
+            self.assertEqual(b10[m - 0x20000:m - 0x20000 + 2], b"\x08\x07")
+            want[m - v.SP_PUT:m - v.SP_PUT + 2] = b"\0\0"
+        self.assertEqual(b11[o:e + 8], bytes(want) + b10[e:e + 8])
+        # the small picture's matrices follow the colour data; looks 2 (800T) keeps its own
+        old_m, new_m = self.mats20()
+        mo_ = b10.find(old_m)
+        self.assertEqual(b11[mo_:mo_ + 180], new_m)
+        self.assertEqual([i for i in range(10) if old_m[18 * i:18 * i + 18] == new_m[18 * i:18 * i + 18]], [1, 6])
+        self.assertEqual(b11[mt.FILM - 0x20000:][:128], b10[mt.FILM - 0x20000:][:128])
+        self.assertEqual(at(k["page_rec"], "<3I"), (pos["film"], pos["film"], pos["film"] + 4 * 32))
+        self.assertEqual([(mt._cstr(b11, o[0]), o[1]) for o in v17_opts(b11, rows[1][5], 3)[:3]],
+                         [("Off", 0), ("Black & White", 1), ("Vintage B & W", 2)])
+        self.assertEqual(v17_opts(b11, rows[1][5], 3)[3][0], 0)
+        # saturation: five levels in the list, the row has the menu-only id; the snapshot row and its list are untouched
+        sat = v17_opts(b11, v.SAT_TAB, 5)
+        self.assertEqual([(mt._cstr(b11, o[0]), o[1]) for o in sat[:5]],
+                         [("Low", 0), ("Medium low", 1), ("Standard", 2), ("Medium high", 3), ("High", 4)])
+        self.assertEqual(sat[5][0], 0)
+        self.assertEqual(at(mt.MAIN, "<8I")[1], v.SATV_ID)
+        self.assertEqual(at(mt.MAIN + 32, "<8I"), struct.unpack_from("<8I", b10, mt.MAIN + 32 - 0x20000))
+        self.assertEqual(at(mt.MAIN + 32, "<8I")[1], v.SAT_ID)
+        self.assertEqual(at(pos["mem"], "<I")[0], 2)                             # the colour level kept starts at Standard
+        # both chains start in the new code; requests for other ids go on to what was first before
+        get, disp = m9_v17._target(b11, v.GET_HEAD), m9_v17._target(b11, v.DISP_HEAD)
+        self.assertTrue(v.C2[0] <= get < v.C2[1] and v.C2[0] <= disp < v.C2[1])
+        self.assertEqual((m9_v17._target(b10, v.GET_HEAD), m9_v17._target(b10, v.DISP_HEAD)), (k["old_get"], k["old_disp"]))
+        code2 = b11[v.C2[0] - 0x20000:v.C2[1] - 0x20000]
+        far = lambda pc, t: struct.pack("<HH", 0xE200 | ((t - pc) >> 1 >> 16 & 0xFF), (t - pc) >> 1 & 0xFFFF)
+        self.assertTrue(any(code2[i:i + 4] == far(v.C2[0] + i, k["old_get"]) for i in range(0, len(code2) - 3, 2)))
+        self.assertTrue(any(code2[i:i + 4] == far(v.C2[0] + i, k["old_disp"]) for i in range(0, len(code2) - 3, 2)))
+        # the rooms: Leica's own bytes in the base, nothing referred to them in XLAB 19, nothing outside them and the
+        # registered places differs from XLAB 19 (apart from the about page's version figures)
+        for lo, hi in [v.C1, v.C2] + v.DATA_ROOMS:
+            self.assertEqual(b10[lo - 0x20000:hi - 0x20000], ST.leaf("BF547")[lo - 0x20000:hi - 0x20000], hex(lo))
+            self.assertEqual(m9_rooms.room_refs(b10, lo, hi), [], hex(lo))
+        spans = [(int(q["addr"], 16), len(q["new"]) // 2) for q in self.sets[self.V20]["patches"]]
+        diff = [i + 0x20000 for i in range(len(b10)) if b10[i] != b11[i]]
+        self.assertTrue(all(any(a <= x < a + n for a, n in spans) for x in diff))
+        # the description table: every item has its title, emblem and two lines; the emblems' pieces are characters of the font
+        import m9_v20_font as vf
+        adv, (_t, ents) = vf.advances(font), vf.entries(font)
+        for n, (i, val, emblem, title) in enumerate(v.DESC):
+            rec = at(pos["desc_tab"] + n * 16, "<2H2I2H")
+            self.assertEqual((rec[0], rec[1], rec[4], rec[5]), (i, val, 2 * n, 2 * n + 1))
+            self.assertEqual(mt._cstr(b11, rec[3]) if isinstance(title, str) else rec[3], title)
+            self.assertEqual(rec[2] != 0, emblem is not None)
+            if emblem:
+                o, pieces = rec[2] + 8, []
+                while b11[o - 0x20000]:
+                    ch = b11[o - 0x20000:o - 0x20000 + 4].split(b"\0")[0].decode("utf-8")
+                    dx, dy, _z, _colour = at(o + 4, "<BBHI")
+                    e = ents[ord(ch)]
+                    w, h = font[e[5] + 2], font[e[5] + 3]
+                    self.assertTrue(e[2] == e[3] == e[4] == 0 and e[5] and ord(ch) not in adv)
+                    self.assertTrue(dx + w <= v.EW and dy + h <= v.EH, (emblem, ch))
+                    pieces.append(ch); o += 12
+                self.assertEqual(pieces, [chars[p][0] for p, _w, _c in v.EMBLEMS[emblem][2]])
+        self.assertEqual(at(pos["desc_tab"] + len(v.DESC) * 16, "<H")[0], 0)
+        # the texts: where the program looks for them, every line of every language as in the data file, within its width
+        desc = json.load(open(LAB / "l10n" / "v20_desc.json", encoding="utf-8"))
+        self.assertEqual(struct.unpack_from("<I", font, block)[0], v.MAGIC)
+        self.assertEqual(block % 4, 0)
+        for li, lang in enumerate(v.LANGS):
+            for n in range(v.NS):
+                o = block + struct.unpack_from("<H", font, block + 4 + 2 * (li * v.NS + n))[0]
+                line = font[o:font.index(b"\0", o)].decode("utf-8")
+                self.assertEqual(line, desc[lang][n // 2][n % 2])
+                self.assertLessEqual(sum(adv[ord(c)] for c in line), v.LINE_WIDE if n // 2 in v.WIDE else v.LINE_PX, (lang, line))
+        la = struct.pack("<HH", 0xE108 | 1, (v.FONT_RAM + block) & 0xFFFF) + struct.pack("<HH", 0xE148 | 1, (v.FONT_RAM + block) >> 16)
+        self.assertIn(la, b11[v.C1[0] - 0x20000:v.C1[1] - 0x20000])              # P1 = FONT_RAM + block
+
+    def test_v20_film_looks(self):
+        import m9_v20_looks as lk
+        ref = self.base.leaf("LUTS/PROCESS/LUTS")
+        # the way a look is stored, proven on upstream's own data: its published curves give the base's tables 64..67
+        self.assertEqual(len(lk.selftest(ref)), 4)
+        new = lk.apply(ref)
+        self.assertEqual(lk.apply(ref), new)
+        self.assertEqual(len(new), len(ref))
+        self.assertEqual(lk.check_luts(new, ref), [])
+        self.assertEqual(lk.check_luts(ref, ref), [])
+        self.assertEqual(g.sha256(new), next(x["sha256"] for x in POLICY["luts_variants"] if x["base"] == "promax_v1.3"))
+        self.assertEqual(self.info["luts_rule"], "film_looks")
+        # nothing outside the places of looks 1, 3, 4, 5 differs; 800T (look 2) keeps tables, matrices and correction table
+        spans = lk.spans()
+        diff = [i for i in range(len(ref)) if ref[i] != new[i]]
+        self.assertTrue(diff and all(any(lo <= i < hi for lo, hi, _w in spans) for i in diff))
+        self.assertTrue(all(a[1] <= b[0] for a, b in zip(spans, spans[1:])))
+        for lo, hi in ((lk.TABS + 2048 * 62, lk.TABS + 2048 * 64), (lk.MATS + 36 * 14, lk.MATS + 36 * 15), (lk.MATS + 36 * 19, lk.MATS + 36 * 20),
+                       (lk.PLACES[1], lk.PLACES[1] + lk.FIXLEN), (0, lk.MATS), (0x1000, 0x5000), (lk.TABS, lk.TABS + 2048 * 60)):
+            self.assertEqual(new[lo:hi], ref[lo:hi], hex(lo))
+            self.assertFalse(any(a < hi and lo < b for a, b, _w in spans), hex(lo))
+        # read back: the matrices and correction tables of the look data, the curves up to where the camera bends every look
+        looks = lk.load()
+        self.assertEqual(sorted(looks), [1, 3, 4, 5])
+        self.assertEqual([looks[k]["name"] for k in sorted(looks)], ["400H", "XTRA400", "5219", "5207"])
+        for look, l in looks.items():
+            self.assertEqual(lk.read_pair(new, lk.LOOK_M + look - 1), (l["m"][0], l["m"][1]))
+            self.assertEqual(lk.read_pair(new, lk.LOOK_M + look - 1 + lk.NLOOK), tuple(lk.adobe(m) for m in l["m"]))
+            at = lk.PLACES[look - 1]
+            self.assertEqual(new[at + lk.SHARE:at + lk.FIXLEN - lk.SHARE], l["fix"][lk.SHARE:-lk.SHARE])
+            st = lk.table(new, lk.LOOK_T + 2 * (look - 1))
+            for x in range(0, int(2047 * lk.X0)):
+                u = round(lk.knee(lk.KNEE78, round(x / 2047 * lk.W)) / lk.W * 2047)
+                self.assertLessEqual(abs(st[u] - l["t"][x]), 1, (look, x))
+        # look 4's table starts where look 3's ends; the 52 nodes they share are look 4's (no colour reaches them)
+        self.assertEqual(new[lk.PLACES[3]:lk.PLACES[3] + lk.FIXLEN], looks[4]["fix"])
+        self.assertEqual(new[lk.PLACES[4]:lk.PLACES[4] + lk.FIXLEN], looks[5]["fix"])
+        # the rule
+        def changed(o, f):
+            b = bytearray(new); b[o] = f(b[o]); return bytes(b)
+        flip = lambda x: x ^ 1
+        t60 = lk.TABS + 2048 * 60
+        m13 = lk.MATS + 36 * 13
+        cases = {
+            "size": new + b"\0",
+            "header": changed(4, flip),
+            "weight table": changed(0x1000, flip),
+            "a stock tone table": changed(lk.TABS + 2048 * 2 + 100, flip),
+            "800T's tone table": changed(lk.TABS + 2048 * 62 + 1000, flip),
+            "800T's matrix": changed(lk.MATS + 36 * 14, flip),
+            "800T's correction table": changed(lk.PLACES[1] + 1000, flip),
+            "after the last table": changed(lk.PLACES[4] + lk.FIXLEN, flip),
+            "a falling tone table": changed(t60 + 1000, lambda x: 0),
+            "matrix overflow": new[:m13] + struct.pack("<3h", 20000, 20000, -31808) + new[m13 + 6:],
+            "matrix pair apart": new[:m13] + struct.pack("<h", struct.unpack_from("<h", new, m13)[0] + 200) + new[m13 + 2:],
+            "node bits": changed(lk.PLACES[0] + 3, lambda x: x | 0x10),      # bit 28: above the three fields
+        }
+        for name, bad in cases.items():
+            self.assertTrue(lk.check_luts(bad, ref), name)
+        # the gate: the registered file passes with XLAB 20's program; a file the rule accepts but nobody registered does
+        # not; the colour data and the program's set come together or not at all
+        inside = changed(lk.PLACES[0] + 400, flip)
+        self.assertEqual(lk.check_luts(inside, ref), [])
+        self.assertIn("G5", failed(gate(self.x20_variant("pm13_x20_luts_unlisted", luts=inside))))
+        self.assertIn("G5", failed(gate(self.x20_variant("pm13_x20_luts_800t", luts=cases["800T's tone table"]))))
+        self.assertIn("G5", failed(gate(self.x20_variant("pm13_x20_luts_base", luts=ref))))
+        r = gate(self.x20_variant("pm13_x19_luts20", luts=new, recipe="promax19_l10n.json"))
+        self.assertEqual(r["verdict"], "FAIL")
+        self.assertIn("G5", failed(r))
+
+    def test_v20_font_rule(self):
+        import m9_v20_font as vf
+        ref = self.base.leaf("GUI/FONT1")
+        font, chars, block = vf.apply(ref)
+        self.assertEqual(vf.check_font(font, ref), [])
+        self.assertEqual(vf.check_font(ref, ref), [])
+        self.assertEqual(g.sha256(font), next(x["sha256"] for x in POLICY["font_variants"] if x["base"] == "promax_v1.3"))
+        table, ents = vf.entries(ref)
+        used = vf.used_map(ref)
+        self.assertEqual(len(font), len(ref))
+        self.assertTrue(all(not used[i] for i in range(table) if font[i] != ref[i]))          # no byte an existing glyph reads
+        new = [cp for cp, (a, b) in enumerate(zip(ents, vf.entries(font)[1])) if a != b]
+        self.assertEqual(sorted(new), sorted(ord(c) for c, _w, _h in chars.values()))
+        self.assertTrue(all(ents[cp][2] == ents[cp][3] == ents[cp][5] == 0 for cp in new))
+        letter_a = ents[ord("A")]
+        cases = {
+            "size": font + b"\0",
+            "trailer": font[:-1] + bytes([font[-1] ^ 1]),
+            "stock picture of A": font[:letter_a[6]] + bytes([font[letter_a[6]] ^ 1]) + font[letter_a[6] + 1:],
+            "smooth picture of A": font[:letter_a[5] + 5] + bytes([font[letter_a[5] + 5] ^ 1]) + font[letter_a[5] + 6:],
+            "entry of A": font[:table + ord("A") * 12 + 4] + bytes([font[table + ord("A") * 12 + 4] + 1]) + font[table + ord("A") * 12 + 5:],
+        }
+        piece = vf.entries(font)[1][new[0]][5]
+        cases["coverage 17"] = font[:piece + 4] + b"\x11" + font[piece + 5:]
+        o = table + new[0] * 12
+        cases["new glyph over A's"] = font[:o + 5] + letter_a[5].to_bytes(3, "little") + font[o + 8:]
+        cases["new glyph with a width"] = font[:o + 4] + b"\x08" + font[o + 5:]
+        for name, bad in cases.items():
+            self.assertTrue(vf.check_font(bad, ref), name)
+        # the gate: the registered font passes; the same font with one unused byte changed does not (not on the list),
+        # nor does a font with a changed glyph; a base other than v1.3 gets no font at all
+        free = next(i for i in range(table - 1, 0, -1) if not used[i] and font[i] == ref[i])
+        self.assertEqual(vf.check_font(font[:free] + bytes([font[free] ^ 1]) + font[free + 1:], ref), [])
+        r = gate(self.x20_variant("pm13_x20_font_unlisted", font=font[:free] + bytes([font[free] ^ 1]) + font[free + 1:]))
+        self.assertIn("G5", failed(r))
+        self.assertIn("G5", failed(gate(self.x20_variant("pm13_x20_font_glyph", font=cases["smooth picture of A"]))))
+        self.assertEqual(gate(self.x20_variant("pm13_x20_same"))["verdict"], "PASS")
+
+    def test_xlab20_refuses_changed_or_lone(self):
+        import m9_v20 as v
+        b0, b10, b11, font, _chars, _block = self.stage20()
+        self.assertEqual(gate(self.x20_variant("pm13_x20_program", bf=b11))["verdict"], "PASS")
+        for name, addr in (("code1", v.C1[0] + 40), ("code2", v.C2[0] + 40), ("table", v.DATA_ROOMS[0][0] + 24), ("hint", v.HINT + 2),
+                           ("list", v.SAT_TAB + v.SAT_KEEP * 20 + 12)):
+            bad = bytearray(b11)
+            bad[addr - 0x20000] ^= 0x01
+            self.assertEqual(gate(self.x20_variant("pm13_x20_" + name, bf=bad))["verdict"], "FAIL", name)
+        # XLAB 20's program with the base's font: the emblems and texts would be missing, and the gate has no way to
+        # know; what it does refuse is XLAB 20's set on a program that is not XLAB 19's
+        lone = bytearray(b0)
+        for q in self.sets[self.V20]["patches"]:
+            o = int(q["addr"], 16) - 0x20000
+            lone[o:o + len(q["new"]) // 2] = bytes.fromhex(q["new"])
+        self.assertEqual(gate(self.x20_variant("pm13_x20_lone", bf=lone))["verdict"], "FAIL")
+
+    def test_xlab20_editions(self):
+        # An edition (l10n/v20_editions.json) is XLAB 20 with four other film looks: its own patch set in the places of
+        # XLAB 20's, its own font and its own colour data, and the three only together. The XLAB 20 scripts read the
+        # edition once, when they are loaded, so each edition is built in a process of its own.
+        import subprocess
+        import m9_v20_edition as ed
+        self.assertEqual(ed.NAME, "")                                           # this run itself is XLAB 20 as released
+        _b0, _b10, b11, font20, _c, _b = self.stage20()
+        import m9_v20_looks
+        luts20 = m9_v20_looks.apply(self.base.leaf("LUTS/PROCESS/LUTS"))
+        parts, seen = {}, set()
+        for name, e in ed.editions().items():
+            q = TMP / f"pm13_x20_{name}.upd"
+            r = subprocess.run([sys.executable, str(LAB / "scripts" / "m9_promax_l10n.py"), "build", str(q),
+                                str(LAB / "l10n" / f"promax20_{name}_l10n.json")], capture_output=True, text=True)
+            self.assertTrue(r.returncode == 0 and q.exists(), (name, r.stdout[-400:], r.stderr[-400:]))
+            res = gate(q, legacy=True)
+            self.assertEqual((res["verdict"], res["level"]), ("PASS", "L3"), name)
+            self.assertEqual(sorted(res["changed"]), ["BF547", "GUI/FONT1", "GUI/TRANS", "LUTS/PROCESS/LUTS"])
+            dec, nodes = g.open_upd(q.read_bytes(), ST.key)
+            bf, font, luts = (g.blob(dec, nodes[x]) for x in ("BF547", "GUI/FONT1", "LUTS/PROCESS/LUTS"))
+            parts[name] = (bf, font, luts)
+            rec = self.sets[e["set"]]
+            self.assertEqual((rec["alternative_to"], rec["requires"], rec["edition"]), (self.V20, [self.V19], name))
+            # what it says it is: the Firmware row's text, the about page's label, the film look row's first line
+            self.assertIn(e["version"].encode() + b"\0", bf)
+            self.assertIn(e["about"].encode() + b"\0", bf)
+            self.assertEqual(bf.count(b"XLAB Version\0"), b11.count(b"XLAB Version\0") - 1)      # the other one is XLAB 16's, unused
+            self.assertNotIn(e["about"].encode() + b"\0", b11)
+            # the looks are other looks, 800T is the base's: the film-look rule passes, and 800T's bytes are XLAB 20's
+            self.assertNotIn(g.sha256(luts), seen | {g.sha256(luts20)})
+            seen.add(g.sha256(luts))
+            self.assertEqual(g.sha256(font), next(x["sha256"] for x in POLICY["font_variants"] if x.get("with_set") == e["set"]))
+            self.assertEqual(g.sha256(luts), next(x["sha256"] for x in POLICY["luts_variants"] if x.get("with_set") == e["set"]))
+            # the three parts only together: each alone on XLAB 20, and XLAB 20's in the edition, is refused
+            for tag, kw in (("program", dict(bf=bf)), ("font", dict(font=font)), ("luts", dict(luts=luts)),
+                            ("program_font", dict(bf=bf, font=font)), ("program_luts", dict(bf=bf, luts=luts)),
+                            ("font_luts", dict(font=font, luts=luts))):
+                self.assertEqual(gate(self.x20_variant(f"pm13_x20_{name}_{tag}", **kw))["verdict"], "FAIL", (name, tag))
+            self.assertEqual(gate(self.x20_variant(f"pm13_x20_{name}_all", bf=bf, font=font, luts=luts))["verdict"], "PASS", name)
+            # one bit of the edition's program: neither set is there whole any more
+            bad = bytearray(bf)
+            o = int(rec["patches"][0]["addr"], 16) - 0x20000 + 8
+            bad[o] ^= 0x01
+            self.assertEqual(gate(self.x20_variant(f"pm13_x20_{name}_bit", bf=bad, font=font, luts=luts))["verdict"], "FAIL", name)
+        # parts of two editions do not mix
+        names = list(parts)
+        self.assertGreaterEqual(len(names), 2)
+        (bf_a, font_a, luts_a), (bf_b, font_b, luts_b) = parts[names[0]], parts[names[1]]
+        for tag, kw in (("luts", dict(bf=bf_a, font=font_a, luts=luts_b)), ("font", dict(bf=bf_a, font=font_b, luts=luts_a)),
+                        ("program", dict(bf=bf_b, font=font_a, luts=luts_a))):
+            self.assertEqual(gate(self.x20_variant("pm13_x20_mix_" + tag, **kw))["verdict"], "FAIL", tag)
+
+    def test_gui_ram_rule(self):
+        # fonts + word list must end before the memory of Pro Max v1.3's grain effect (0x175b000)
+        ram = POLICY["gui_ram"]
+        self.assertEqual(ram["room"]["promax_v1.3"], 0x175B000 - 0x141C700)
+        sizes = [len(self.base.leaf(x)) for x in ("GUI/FONT1", "GUI/FONT2")]
+        self.assertEqual(POLICY["trans_max_size"], (ram["room"]["promax_v1.3"] - sum((n + 31) & ~31 for n in sizes)) & ~31)
+        p = self.x20_variant("pm13_x20_ram")
+        used = gate(p)["gui_ram_used"]
+        tight = json.loads(json.dumps(POLICY))
+        tight["gui_ram"]["room"]["promax_v1.3"] = used - 32
+        self.assertIn("G4", failed(g.run_gate(p, tight, legacy=False)))
+        tight["gui_ram"]["room"]["promax_v1.3"] = used
+        self.assertEqual(g.run_gate(p, tight, legacy=False)["verdict"], "PASS")
+        tight["gui_ram"]["buffer"] = used - 32
+        self.assertIn("G2", failed(g.run_gate(p, tight, legacy=False)))
 
     def test_xlab16_unchanged(self):
         import hashlib

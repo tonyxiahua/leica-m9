@@ -225,9 +225,20 @@ def check_text_slots(new: bytes, old: bytes, slots: list[dict], font1: bytes, fo
     # inside a routine that a later set rewrites as a whole). Found by iterating from the sets that
     # are applied whole, so a chain of such takeovers resolves.
     inside = lambda x, cover: any(a <= x[0] and x[0] + x[1] <= b for a, b in cover)
+    # Editions (a set with "alternative_to": the name of another set) write the same places as that set with other
+    # bytes. Of such a family the member whose every patch holds its new bytes counts; the others are left out of
+    # everything below. With no such member, or more than one, nothing is left out and the rules below decide.
+    family = {}
+    for i, s in enumerate(sets):
+        family.setdefault(s.get("alternative_to") or s["name"], []).append(i)
+    left_out = set()
+    for members in family.values():
+        whole = [i for i in members if all(x[2] == "new" for x in states[i])]
+        if len(members) > 1 and len(whole) == 1:
+            left_out |= set(members) - set(whole)
     accepted, cover = set(), []
     while True:
-        more = [i for i, st in enumerate(states) if i not in accepted
+        more = [i for i, st in enumerate(states) if i not in accepted and i not in left_out
                 and any(x[2] == "new" for x in st)
                 and all(x[2] == "new" or inside(x, cover) for x in st)]
         if not more:
@@ -249,6 +260,8 @@ def check_text_slots(new: bytes, old: bytes, slots: list[dict], font1: bytes, fo
             notes.append(f"BF547 补丁「{s['name']}」已整套应用（{len(rest)} 处、{n_bytes} 字节，逐字节与登记一致"
                          + (f"；另有 {over} 处由别的整套补丁接管" if over else "") + f"）：{s.get('note', '')}")
             applied.add(s["name"])
+        elif i in left_out:
+            continue
         elif any(x[2] != "old" and not inside(x, cover) and not untouched(x, pp) for x, pp in zip(st, s["patches"])):
             errs.append(f"补丁「{s['name']}」只应用了一部分或字节与登记不符")
     for s in sets:                              # a set that calls into another set's code needs that set
@@ -582,6 +595,13 @@ def run_gate(cand_path: Path, policy: dict | None = None, legacy: bool = True) -
         cap = max(stock.nodes[p]["size"], limits.get(p, 0))
         if n["size"] > cap:
             errs.append(f"{p} 体积 {n['size']} 超过上限 {cap}（官方 {stock.nodes[p]['size']}）")
+    # Fonts and word list are copied into one RAM buffer at boot; a lump that does not fit is left out silently.
+    ram = policy.get("gui_ram")
+    if ram and all(p in nodes for p in ram["lumps"]):
+        used = sum((nodes[p]["size"] + ram["round"] - 1) // ram["round"] * ram["round"] for p in ram["lumps"])
+        res["gui_ram_used"] = used
+        if used > ram["buffer"]:
+            errs.append(f"字库加词库在内存里要 {used} 字节，开机时的缓冲区只有 {ram['buffer']}")
     gate("G2", "分段结构", errs, {"top_lumps": [p for p in nodes if "/" not in p], "absent_top": top_missing})
     if errs:
         return finish()
@@ -660,6 +680,12 @@ def run_gate(cand_path: Path, policy: dict | None = None, legacy: bool = True) -
         outside = [p for p in changed if p not in allowed]
         if outside:
             errs.append(f"基于 {base['name']} 的包只允许改 {sorted(allowed)}，但还改了 {outside}")
+    if base and ram and base["id"] in ram.get("room", {}) and res.get("gui_ram_used", 0) > ram["room"][base["id"]]:
+        errs.append(f"字库加词库在内存里要 {res['gui_ram_used']} 字节，{base['name']} 只留了 {ram['room'][base['id']]}"
+                    f"（后面是它的颗粒 / 日期水印用的内存），超出 {res['gui_ram_used'] - ram['room'][base['id']]} 字节")
+    elif base and ram and base["id"] in ram.get("room", {}) and "gui_ram_used" in res:
+        res["notes"].append(f"字库加词库在内存里占 {res['gui_ram_used']} 字节，{base['name']} 的上限 {ram['room'][base['id']]}，"
+                            f"还剩 {ram['room'][base['id']] - res['gui_ram_used']} 字节")
     if level == "L4":
         errs.append(f"包含 L4 改动 {[p for p, lv in zip(changed, levels) if lv == 'L4']}：一律拒绝")
     elif LEVEL_ORDER[level] > LEVEL_ORDER[policy["max_level"]]:
@@ -681,7 +707,20 @@ def run_gate(cand_path: Path, policy: dict | None = None, legacy: bool = True) -
                 errs.append(f"{p} 被改动，但没有对应检查器，也不是实机刷过的内容，不能放行")
             continue
         new_b = blob(dec, nodes[p])
-        if kind == "luts":
+        if kind == "luts" and base and base.get("luts_rule") == "film_looks":
+            # Pro Max v1.3: only the places of the four film looks may differ, and only as a registered file
+            import m9_v20_looks
+            le = m9_v20_looks.check_luts(new_b, ref.leaf(p))
+            luts_sha = sha256(new_b)
+            known = [r for r in policy.get("luts_variants", []) if r["path"] == p and r["sha256"] == luts_sha and r.get("base") == base["id"]]
+            if not known:
+                le.append("这份色彩数据不在策略登记的清单里（luts_variants）")
+            else:
+                res["notes"].append(f"{p}：{known[0]['name']}（{known[0]['evidence']}）。{known[0].get('note', '')}")
+            if not le:
+                res["luts_variant"] = known[0]["name"]
+            errs += [f"{p}: {e}" for e in le]
+        elif kind == "luts":
             le = check_luts(new_b, ref.leaf(p), policy.get("luts_protected"))
             proven = [r for r in policy.get("proven_leaves", []) if r["path"] == p and r["sha256"] == sha256(new_b)]
             if le and proven:
@@ -698,6 +737,19 @@ def run_gate(cand_path: Path, policy: dict | None = None, legacy: bool = True) -
                                  policy.get("trans_key_max_px"))
             errs += [f"TRANS: {e}" for e in e2]
             res["trans_changes"] = ch
+        elif kind == "font":
+            import m9_v20_font
+            ef = m9_v20_font.check_font(new_b, ref.leaf(p))
+            fsha = sha256(new_b)
+            known = [r for r in policy.get("font_variants", [])
+                     if r["path"] == p and r["sha256"] == fsha and (not base or r.get("base") == base["id"])]
+            if not base:
+                ef.append("只有基于已登记基础包的包可以带改过的字库")
+            elif not known:
+                ef.append("这份字库不在策略登记的清单里（font_variants）")
+            else:
+                res["notes"].append(f"{p}：{known[0]['name']}（{known[0]['evidence']}）。{known[0].get('note', '')}")
+            errs += [f"{p}: {e}" for e in ef]
         elif kind == "bf547" and base:
             e3, notes, ranges = check_text_slots(new_b, ref.leaf(p), base.get("bf547_text_slots", []),
                                                  blob(dec, nodes["GUI/FONT1"]), blob(dec, nodes["GUI/FONT2"]),
@@ -710,6 +762,28 @@ def run_gate(cand_path: Path, policy: dict | None = None, legacy: bool = True) -
             errs += [f"BF547: {e}" for e in e3]
             res["notes"] += notes
             res["bf547_ranges"] = ranges
+    # colour data that belongs to a patch set of the main program (the set's menu names its looks): both or neither
+    if base:
+        sets_on = {r["zone"] for r in res.get("bf547_ranges", [])}
+        p_luts = "LUTS/PROCESS/LUTS"
+        cur = sha256(blob(dec, nodes[p_luts])) if p_luts in changed and p_luts in nodes else None
+        pairs = {}
+        for r in policy.get("luts_variants", []):
+            if r.get("base") == base["id"] and r.get("with_set"):
+                pairs.setdefault(r["with_set"], set()).add(r["sha256"])
+        for name, shas in pairs.items():
+            if (name in sets_on) != (cur in shas):
+                errs.append(f"补丁「{name}」和它登记的色彩数据（luts_variants）必须同时出现：菜单里的胶片名字和色彩数据要对得上")
+        # the same for a font that is registered with a set (the editions of XLAB 20: the emblems' lettering and the descriptions)
+        p_font = "GUI/FONT1"
+        cur_f = sha256(blob(dec, nodes[p_font])) if p_font in changed and p_font in nodes else None
+        pairs_f = {}
+        for r in policy.get("font_variants", []):
+            if r.get("base") == base["id"] and r.get("with_set"):
+                pairs_f.setdefault(r["with_set"], set()).add(r["sha256"])
+        for name, shas in pairs_f.items():
+            if (name in sets_on) != (cur_f in shas):
+                errs.append(f"补丁「{name}」和它登记的字库（font_variants）必须同时出现：标志和说明文字在字库里")
     gate("G5", "逐项内容检查", errs)
 
     # G6
@@ -749,6 +823,11 @@ def run_gate(cand_path: Path, policy: dict | None = None, legacy: bool = True) -
                     # 旧版测试只会说"比参照包大"。真正的上限在 G2（component_max_size）和
                     # G5（trans_max_size）里判定，那两项已经通过才会走到这里。
                     res["notes"].append(f"{t['id']} 的体积提示交由 G2/G5 的明确上限判定：{t['summary_zh']}")
+                elif (t["status"] == "FAIL" and t["id"] in ("T4", "T5", "T6") and res.get("luts_variant")
+                      and t["summary_zh"].startswith("参照包的色彩数据解析不了")):
+                    # 旧版测试只认官方 1.216 的色彩数据版式，Pro Max v1.3 的它读不了，只能说“与参照包不同”。
+                    # 这份色彩数据已经在 G5 按 v1.3 的版式逐项查过，并且是策略登记的那一份（luts_variants）。
+                    res["notes"].append(f"{t['id']} 交由 G5 的色彩数据规则判定（{res['luts_variant']}）：{t['summary_zh']}")
                 elif t["status"] == "FAIL":
                     errs.append(f"{t['id']} FAIL: {t['summary_zh']}")
                 elif t["status"] == "WARN" and t["id"] == "T3":

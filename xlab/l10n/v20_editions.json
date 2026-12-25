@@ -1,0 +1,863 @@
+{
+ "kodak": {
+  "title": "柯达版",
+  "version": "XLAB20K",
+  "set": "XLAB 20 柯达版：胶片页换成 Portra 160、Portra 400、Ektar 100、Gold 200（800T 不变）",
+  "looks": [
+   {
+    "file": "kodak.json",
+    "look": "PORTRA160",
+    "label": "Portra 160",
+    "emblem": "P160"
+   },
+   {
+    "file": "kodak.json",
+    "look": "PORTRA400",
+    "label": "Portra 400",
+    "emblem": "P400"
+   },
+   {
+    "file": "kodak.json",
+    "look": "EKTAR",
+    "label": "Ektar 100",
+    "emblem": "EKTAR"
+   },
+   {
+    "file": "kodak.json",
+    "look": "GOLD200",
+    "label": "Gold 200",
+    "emblem": "GOLD"
+   }
+  ],
+  "menu": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "emblems": {
+   "P160": {
+    "face": [
+     150,
+     112,
+     204
+    ],
+    "band": "YELLOW",
+    "pieces": [
+     [
+      "kodok",
+      "b1",
+      "KRED"
+     ],
+     [
+      "pro",
+      "b2",
+      "INK"
+     ],
+     [
+      "nportra",
+      "name",
+      "WHITE"
+     ],
+     [
+      "s160",
+      "s",
+      "YELLOW"
+     ],
+     [
+      "bar",
+      "bar",
+      "WHITE"
+     ]
+    ]
+   },
+   "P400": {
+    "face": [
+     78,
+     58,
+     168
+    ],
+    "band": "YELLOW",
+    "pieces": [
+     [
+      "kodok",
+      "b1",
+      "KRED"
+     ],
+     [
+      "pro",
+      "b2",
+      "INK"
+     ],
+     [
+      "nportra",
+      "name",
+      "WHITE"
+     ],
+     [
+      "s400",
+      "s",
+      "YELLOW"
+     ],
+     [
+      "bar",
+      "bar",
+      "WHITE"
+     ]
+    ]
+   },
+   "EKTAR": {
+    "face": [
+     158,
+     30,
+     38
+    ],
+    "band": "YELLOW",
+    "pieces": [
+     [
+      "kodok",
+      "b1",
+      "KRED"
+     ],
+     [
+      "pro",
+      "b2",
+      "INK"
+     ],
+     [
+      "nektar",
+      "name",
+      "WHITE"
+     ],
+     [
+      "s100",
+      "s",
+      "YELLOW"
+     ],
+     [
+      "bar",
+      "bar",
+      "WHITE"
+     ]
+    ]
+   },
+   "GOLD": {
+    "face": "YELLOW",
+    "band": [
+     168,
+     52,
+     150
+    ],
+    "pieces": [
+     [
+      "kodok",
+      "b1",
+      "YELLOW"
+     ],
+     [
+      "film",
+      "b2",
+      "WHITE"
+     ],
+     [
+      "ngold",
+      "name",
+      [
+       150,
+       24,
+       34
+      ]
+     ],
+     [
+      "s200",
+      "s",
+      [
+       150,
+       24,
+       34
+      ]
+     ],
+     [
+      "bar",
+      "bar",
+      "INK"
+     ]
+    ]
+   }
+  },
+  "drop": [
+   "cine",
+   "n5207",
+   "s250d",
+   "n5219",
+   "s500t",
+   "fujifolm",
+   "n400h",
+   "nxtra"
+  ],
+  "pieces": {
+   "nportra": [
+    "heavy",
+    "PORTRA"
+   ],
+   "nektar": [
+    "heavy",
+    "EKTAR"
+   ],
+   "ngold": [
+    "heavy",
+    "GOLD"
+   ],
+   "s160": [
+    "dot",
+    "160"
+   ],
+   "s100": [
+    "dot",
+    "100"
+   ],
+   "s200": [
+    "dot",
+    "200"
+   ]
+  },
+  "about": "Kodok Edition"
+ },
+ "fuji": {
+  "title": "富士版",
+  "version": "XLAB20F",
+  "set": "XLAB 20 富士版：胶片页换成 C200、Pro 400H、X-TRA 400、Velvia 100（800T 不变）",
+  "looks": [
+   {
+    "file": "fuji.json",
+    "look": "C200",
+    "label": "C200",
+    "emblem": "C200"
+   },
+   {
+    "file": "fuji.json",
+    "look": "400H",
+    "label": "Pro 400H",
+    "emblem": "400H"
+   },
+   {
+    "file": "fuji.json",
+    "look": "XTRA400",
+    "label": "X-TRA 400",
+    "emblem": "XTRA"
+   },
+   {
+    "file": "fuji.json",
+    "look": "VELVIA",
+    "label": "Velvia 100",
+    "emblem": "VELVIA"
+   }
+  ],
+  "menu": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "emblems": {
+   "C200": {
+    "face": "FGREEN",
+    "band": "FBLUE",
+    "pieces": [
+     [
+      "fujifolm",
+      "b1",
+      "WHITE"
+     ],
+     [
+      "nc200",
+      "name",
+      "WHITE"
+     ],
+     [
+      "s200",
+      "s",
+      "FLIME"
+     ],
+     [
+      "bar",
+      "bar",
+      "WHITE"
+     ]
+    ]
+   },
+   "400H": {
+    "face": "FPURPLE",
+    "band": "FGREEN",
+    "pieces": [
+     [
+      "fujifolm",
+      "b1",
+      "WHITE"
+     ],
+     [
+      "pro",
+      "b2",
+      "FLIME"
+     ],
+     [
+      "n400h",
+      "name",
+      "WHITE"
+     ],
+     [
+      "s400",
+      "s",
+      "WHITE"
+     ],
+     [
+      "bar",
+      "bar",
+      "WHITE"
+     ]
+    ]
+   },
+   "XTRA": {
+    "face": "FGREEN",
+    "band": "PAPER",
+    "pieces": [
+     [
+      "fujifolm",
+      "b1",
+      "INK"
+     ],
+     [
+      "s400",
+      "b2",
+      "FBLUE"
+     ],
+     [
+      "nxtra",
+      "name",
+      "WHITE"
+     ],
+     [
+      "siso",
+      "s",
+      "FLIME"
+     ],
+     [
+      "bar",
+      "bar",
+      "WHITE"
+     ]
+    ]
+   },
+   "VELVIA": {
+    "face": [
+     22,
+     34,
+     82
+    ],
+    "band": "FGREEN",
+    "pieces": [
+     [
+      "fujifolm",
+      "b1",
+      "WHITE"
+     ],
+     [
+      "pro",
+      "b2",
+      "FLIME"
+     ],
+     [
+      "nvelvia",
+      "name",
+      [
+       238,
+       224,
+       170
+      ]
+     ],
+     [
+      "s100",
+      "s",
+      "WHITE"
+     ],
+     [
+      "bar",
+      "bar",
+      "WHITE"
+     ]
+    ]
+   }
+  },
+  "drop": [
+   "kodok",
+   "cine",
+   "n5207",
+   "s250d",
+   "n5219",
+   "s500t"
+  ],
+  "pieces": {
+   "nc200": [
+    "heavy",
+    "C200"
+   ],
+   "nvelvia": [
+    "heavy",
+    "VELVIA"
+   ],
+   "s100": [
+    "dot",
+    "100"
+   ],
+   "s200": [
+    "dot",
+    "200"
+   ]
+  },
+  "about": "Fujifolm Edition"
+ },
+ "mono": {
+  "title": "黑白版",
+  "version": "XLAB20M",
+  "about": "Mono Edition",
+  "set": "XLAB 20 黑白版：胶片页换成 Tri-X 200、400、1600、3200（减感一档、正常、增感两档、三档；800T 不变）",
+  "looks": [
+   {
+    "file": "bw.json",
+    "look": "TX200",
+    "label": "Tri-X 200",
+    "emblem": "TX200"
+   },
+   {
+    "file": "bw.json",
+    "look": "TX400",
+    "label": "Tri-X 400",
+    "emblem": "TX400"
+   },
+   {
+    "file": "bw.json",
+    "look": "TX1600",
+    "label": "Tri-X 1600",
+    "emblem": "TX1600"
+   },
+   {
+    "file": "bw.json",
+    "look": "TX3200",
+    "label": "Tri-X 3200",
+    "emblem": "TX3200"
+   }
+  ],
+  "menu": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "drop": [
+   "cine",
+   "n5207",
+   "s250d",
+   "n5219",
+   "s500t",
+   "fujifolm",
+   "n400h",
+   "nxtra"
+  ],
+  "pieces": {
+   "ntrix": [
+    "heavy",
+    "TRI-X"
+   ],
+   "pull1": [
+    "dot",
+    "PULL 1"
+   ],
+   "push2": [
+    "dot",
+    "PUSH 2"
+   ],
+   "push3": [
+    "dot",
+    "PUSH 3"
+   ],
+   "s200": [
+    "dot",
+    "200"
+   ],
+   "s1600": [
+    "dot",
+    "1600"
+   ],
+   "s3200": [
+    "dot",
+    "3200"
+   ]
+  },
+  "emblems": {
+   "TX200": {
+    "face": [
+     24,
+     24,
+     24
+    ],
+    "band": "YELLOW",
+    "pieces": [
+     [
+      "kodok",
+      "b1",
+      "KRED"
+     ],
+     [
+      "pull1",
+      "b2",
+      "INK"
+     ],
+     [
+      "ntrix",
+      "name",
+      "WHITE"
+     ],
+     [
+      "s200",
+      "s",
+      [
+       96,
+       200,
+       110
+      ]
+     ],
+     [
+      "bar",
+      "bar",
+      "WHITE"
+     ]
+    ]
+   },
+   "TX400": {
+    "face": [
+     24,
+     24,
+     24
+    ],
+    "band": "YELLOW",
+    "pieces": [
+     [
+      "kodok",
+      "b1",
+      "KRED"
+     ],
+     [
+      "pro",
+      "b2",
+      "INK"
+     ],
+     [
+      "ntrix",
+      "name",
+      "WHITE"
+     ],
+     [
+      "s400",
+      "s",
+      [
+       96,
+       200,
+       110
+      ]
+     ],
+     [
+      "bar",
+      "bar",
+      "WHITE"
+     ]
+    ]
+   },
+   "TX1600": {
+    "face": [
+     24,
+     24,
+     24
+    ],
+    "band": "YELLOW",
+    "pieces": [
+     [
+      "kodok",
+      "b1",
+      "KRED"
+     ],
+     [
+      "push2",
+      "b2",
+      "INK"
+     ],
+     [
+      "ntrix",
+      "name",
+      "WHITE"
+     ],
+     [
+      "s1600",
+      "s",
+      [
+       96,
+       200,
+       110
+      ]
+     ],
+     [
+      "bar",
+      "bar",
+      "WHITE"
+     ]
+    ]
+   },
+   "TX3200": {
+    "face": [
+     24,
+     24,
+     24
+    ],
+    "band": "YELLOW",
+    "pieces": [
+     [
+      "kodok",
+      "b1",
+      "KRED"
+     ],
+     [
+      "push3",
+      "b2",
+      "INK"
+     ],
+     [
+      "ntrix",
+      "name",
+      "WHITE"
+     ],
+     [
+      "s3200",
+      "s",
+      [
+       96,
+       200,
+       110
+      ]
+     ],
+     [
+      "bar",
+      "bar",
+      "WHITE"
+     ]
+    ]
+   }
+  }
+ },
+ "sepia": {
+  "title": "褐色版",
+  "version": "XLAB20S",
+  "about": "Sepia Edition",
+  "set": "XLAB 20 褐色版：胶片页换成褐色调的 Tri-X 200、400、1600、3200（800T 不变）",
+  "looks": [
+   {
+    "file": "bw.json",
+    "look": "TX200S",
+    "label": "Sepia 200",
+    "emblem": "TX200S"
+   },
+   {
+    "file": "bw.json",
+    "look": "TX400S",
+    "label": "Sepia 400",
+    "emblem": "TX400S"
+   },
+   {
+    "file": "bw.json",
+    "look": "TX1600S",
+    "label": "Sepia 1600",
+    "emblem": "TX1600S"
+   },
+   {
+    "file": "bw.json",
+    "look": "TX3200S",
+    "label": "Sepia 3200",
+    "emblem": "TX3200S"
+   }
+  ],
+  "menu": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "drop": [
+   "cine",
+   "n5207",
+   "s250d",
+   "n5219",
+   "s500t",
+   "fujifolm",
+   "n400h",
+   "nxtra"
+  ],
+  "pieces": {
+   "ntrix": [
+    "heavy",
+    "TRI-X"
+   ],
+   "pull1": [
+    "dot",
+    "PULL 1"
+   ],
+   "push2": [
+    "dot",
+    "PUSH 2"
+   ],
+   "push3": [
+    "dot",
+    "PUSH 3"
+   ],
+   "s200": [
+    "dot",
+    "200"
+   ],
+   "s1600": [
+    "dot",
+    "1600"
+   ],
+   "s3200": [
+    "dot",
+    "3200"
+   ]
+  },
+  "emblems": {
+   "TX200S": {
+    "face": "CREAM",
+    "band": "BROWN",
+    "pieces": [
+     [
+      "kodok",
+      "b1",
+      "CREAM"
+     ],
+     [
+      "pull1",
+      "b2",
+      "WHITE"
+     ],
+     [
+      "ntrix",
+      "name",
+      "DBROWN"
+     ],
+     [
+      "s200",
+      "s",
+      "DBROWN"
+     ],
+     [
+      "bar",
+      "bar",
+      "DBROWN"
+     ]
+    ]
+   },
+   "TX400S": {
+    "face": "CREAM",
+    "band": "BROWN",
+    "pieces": [
+     [
+      "kodok",
+      "b1",
+      "CREAM"
+     ],
+     [
+      "pro",
+      "b2",
+      "WHITE"
+     ],
+     [
+      "ntrix",
+      "name",
+      "DBROWN"
+     ],
+     [
+      "s400",
+      "s",
+      "DBROWN"
+     ],
+     [
+      "bar",
+      "bar",
+      "DBROWN"
+     ]
+    ]
+   },
+   "TX1600S": {
+    "face": "CREAM",
+    "band": "BROWN",
+    "pieces": [
+     [
+      "kodok",
+      "b1",
+      "CREAM"
+     ],
+     [
+      "push2",
+      "b2",
+      "WHITE"
+     ],
+     [
+      "ntrix",
+      "name",
+      "DBROWN"
+     ],
+     [
+      "s1600",
+      "s",
+      "DBROWN"
+     ],
+     [
+      "bar",
+      "bar",
+      "DBROWN"
+     ]
+    ]
+   },
+   "TX3200S": {
+    "face": "CREAM",
+    "band": "BROWN",
+    "pieces": [
+     [
+      "kodok",
+      "b1",
+      "CREAM"
+     ],
+     [
+      "push3",
+      "b2",
+      "WHITE"
+     ],
+     [
+      "ntrix",
+      "name",
+      "DBROWN"
+     ],
+     [
+      "s3200",
+      "s",
+      "DBROWN"
+     ],
+     [
+      "bar",
+      "bar",
+      "DBROWN"
+     ]
+    ]
+   }
+  }
+ }
+}
