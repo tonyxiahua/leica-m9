@@ -47,6 +47,8 @@
 | **黑白版** | Tri-X 200、400、1600、3200（减感一档、正常、增感两档、增感三档） | `XLAB20M` | [xlab-20m](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-20m) |
 | **褐色版** | 同样四款 Tri-X，加褐色调 | `XLAB20S` | [xlab-20s](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-20s) |
 
+另有一个混合款的 **XLAB 20**（支持页上叫“手气不错”）：5207、5219、800T、Pro 400H、X-TRA 400 五款，两款柯达电影卷加两款富士负片；菜单“固件”一行显示 `XLAB 20`。下载：[xlab-20](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-20)。
+
 <p align="center"><img src="xlab/emu_lab/shots/v20_editions_en.png" alt="四个版本的胶片模拟页和关于页" width="100%"></p>
 
 - **胶片模拟页四行**：胶片风格、黑白、颗粒效果、日期水印。黑白和褐色从饱和度里拿出来，单列一行。
