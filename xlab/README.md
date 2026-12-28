@@ -1,6 +1,6 @@
 # xlab/：XLAB Version 的全部改动
 
-这个目录是 XLAB 在 [LiJianle/leica-m9](https://github.com/LiJianle/leica-m9)（Pro Max，基于徕卡官方 1.216）之上做的全部东西：出包脚本、界面文字数据、刷前门禁、测试和模拟器验证记录。仓库其余部分是上游原样（已并到 v1.4 `647619d`），只有 `emu/m9hle.c` 多了十几行（见[模拟器的改动](#模拟器的改动)）。功能介绍和截图在[首页 README](../README.md)。
+这个目录是 XLAB 在 [LiJianle/leica-m9](https://github.com/LiJianle/leica-m9)（Pro Max，基于徕卡官方 1.216）之上做的全部东西：出包脚本、界面文字数据、刷前门禁、测试和模拟器验证记录。仓库其余部分是上游原样（已并到 v1.4 第 141 步 `647619d`），只有 `emu/m9hle.c` 多了十几行（见[模拟器的改动](#模拟器的改动)）。功能介绍和截图在[首页 README](../README.md)。
 
 > [!WARNING]
 > 非官方固件，和徕卡公司没有关系，刷机风险自负。XLAB 版和 Pro Max 一样改了主控程序（BF547）：改坏到开不了机时，SD 卡刷回原厂的入口也会失效。
@@ -66,6 +66,7 @@ SHA-256（按[自己生成](#自己生成)的步骤，结果应当逐字节相�
 
 - XLAB 2.2.0 混合款实机只有“刷过了，正常”一句报告。INFO 页的光标和按住方向键、有照片时的 PLAY、曝光矫正、降噪、反差和锐度、镜头 EXIF、检测坏点、五款胶片风格的出片，都没有逐项的报告。四个胶片版本没有刷进过相机。
 - 上游第 113–141 步没有逐项的真机记录，上游自己标着“未上机”；曝光矫正、快调、降噪、800T 暗场景红晕的最终样子都在这一段里。查到的证据逐条列在 [notes/promax_v1.4/PLAN.md](notes/promax_v1.4/PLAN.md)。
+- 上游第 142 步（快速切换“个人设定”时死机的修正）没有收进 2.2.0：INFO 页的光标只有五项，不含个人设定，DELETE 面板没有入口，碰不到上游说的触发方式；徕卡原来的消息函数在信箱满时丢消息的弱点还在。第 143 步修的两处（按住方向键、USB 读卡模式的一个小函数）2.2.0 里已经用自己的办法改掉，五个包逐个核对过；USB 那一处只有静态证据。
 - XLAB 2.2.0 简体中文以外八种语言的胶片说明没有请母语者看过；用着“速写”个人设定时 INFO 页的光标仍能改设置；正用着手动白平衡时白平衡一格显示什么没有试。
 - XLAB 20 的四个胶片版本（Kodok 版、Fujifolm 版、黑白版、褐色版）没有实机报告：没有经写卡工具写过卡，也没有刷机的记录。模拟器里看过的是界面（胶片页的选项、标志、说明，INFO 页，固件一行和关于页，关机再开设置保留）；模拟器不跑拍照，四个版本的 16 款胶片风格拍出来是什么样，没有在相机上对过。
 - 胶片风格的数据是在电脑上按数据表换算的，和真实胶片冲扫出来的照片没有对比过。Fujifolm 版的 Velvia 100 是反转片，推导方法对它不太合适，数据存疑；黑白版的矩阵偏重相机的蓝色通道，高感光度下噪点可能更明显（推断）。
@@ -115,7 +116,7 @@ SHA-256（按[自己生成](#自己生成)的步骤，结果应当逐字节相�
 
 1. 从徕卡官网下载 1.216，放到 `firmware/m9-1_216.upd`，再复制一份到 `sd_ready/B_stock_rollback/M9-1_216.UPD`（回退卡用，门禁会核对它和官方包逐字节相同）。
 2. 取出密钥：`python3 scripts/m9_unpack.py firmware/m9-1_216.upd extracted`
-3. XLAB 2.2.0 用上游 Release v1.4 的 `M9-2_014.UPD`，放到 `bases/promax_v1.4/M9-2_014.UPD`（SHA-256 `66831ecb…e79e`）；它的英文数字字形取自 v1.3，所以下面的 v1.3 也要有。XLAB 15 – 20 用 Pro Max v1.3：按上游 [docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md)（`tools/mkdata.py`，再 `tools/m9fw.py build mods/m9-plus/mod-menu87.json`）在本机生成，或用上游 Release v1.3 的 `M9-2_013.UPD`，放到 `bases/promax_v1.3/M9-2_013.UPD`（SHA-256 `b29b215a…17f3`）。XLAB 14 用 v1.2（mod-menu41，`bases/promax_v1.2/M9-2_012.UPD`，`f6e95ca9…1807`），XLAB 13 及以前用 v1.0（`7587a37`，mod-menu29，`bases/promax_v1.0/M9-1_216.UPD`，`56db9704…5895`）。
+3. XLAB 2.2.0 用上游 v1.4 第 141 步的 `M9-2_014.UPD`，放到 `bases/promax_v1.4/M9-2_014.UPD`（SHA-256 `66831ecb…e79e`）。上游 2026-12-28 把 Release v1.4 里的同名文件换成了第 143 步的（`e6c8c9cb…0182`），门禁不认；第 141 步的要按 `mods/m9-plus/mod-menu141.json` 在本机生成，结果和上面的 SHA-256 是否逐字节相同没有试过。它的英文数字字形取自 v1.3，所以下面的 v1.3 也要有。XLAB 15 – 20 用 Pro Max v1.3：按上游 [docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md)（`tools/mkdata.py`，再 `tools/m9fw.py build mods/m9-plus/mod-menu87.json`）在本机生成，或用上游 Release v1.3 的 `M9-2_013.UPD`，放到 `bases/promax_v1.3/M9-2_013.UPD`（SHA-256 `b29b215a…17f3`）。XLAB 14 用 v1.2（mod-menu41，`bases/promax_v1.2/M9-2_012.UPD`，`f6e95ca9…1807`），XLAB 13 及以前用 v1.0（`7587a37`，mod-menu29，`bases/promax_v1.0/M9-1_216.UPD`，`56db9704…5895`）。
 4. 出包和测试：
 
 ```bash
