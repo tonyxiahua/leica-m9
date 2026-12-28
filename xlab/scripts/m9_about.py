@@ -39,6 +39,7 @@ KEEP = [("About", 0x3A64C), ("Free, open source, unofficial", 0x3A652), ("Author
 FREE_STR = 0x3A677                                # the block from here on is rewritten
 T_BACK = 0xC0AC2                                  # "MENU: back"
 KEYH, KEYH_END, KEYH_SLOT = 0xCABAC, 0xCADD4, 0xFCD0C      # Pro Max's custom-INFO key handler and its slot
+KEYH_END14 = 0xCADAC                                  # where that handler ends in Pro Max v1.4
 FILLR = 0x27418
 WHITE, SUB, CARD_BG = 0xFFFFFF00, 0x948E8E00, 0x1F1C1C00   # Pro Max's colours (#ffffff, #8e8e94, #1c1c1f)
 FONT1 = 3
@@ -112,7 +113,9 @@ def check(img: bytes) -> None:
     assert struct.unpack_from("<6H", img, CARDS - B) == (34, 72, 110, 40, 154, 68), "the about page's cards changed"
     refs = sorted(a for a, _t in mt._refs(img, STR, STR_END))
     assert refs == sorted(LINES + i * 16 for i in (0, 2, 3, 4, 5, 6, 7)), f"the string block is referred to from {[hex(r) for r in refs]}"
-    kh = mt._refs(img, KEYH, KEYH_END)
+    # Pro Max v1.4: the handler is 40 bytes shorter and the DELETE panel's key code follows it (0xcadac, entered
+    # from 0x8dbfa); the logo still fits in front of that
+    kh = mt._refs(img, KEYH, KEYH_END14 if mt.V14 else KEYH_END)
     assert kh in ([(KEYH_SLOT, KEYH)], []), f"custom-INFO key handler: {kh}"
 
 
@@ -135,10 +138,11 @@ def patches(img: bytes) -> list[dict]:
     put(LINES, table, "about page text table")
     put(CARDS, b"".join(struct.pack("<HH", *c) for c in PAGE_CARDS), "about page cards")
     a = code(); body = a.assemble()
-    assert KEYH + len(body) <= KEYH_END, f"logo: {len(body)} bytes, room {KEYH_END - KEYH}"
+    end = KEYH_END14 if mt.V14 else KEYH_END
+    assert KEYH + len(body) <= end, f"logo: {len(body)} bytes, room {end - KEYH}"
     s = mt.XAsm(AB_TAIL); s.jump_l(a.labels["logo"]); sb = s.assemble()
     put(AB_TAIL, sb, "about page draw: return -> JUMP.L logo")
-    put(KEYH, body, f"logo ({len(body)} of {KEYH_END - KEYH} bytes): draws the wordmark, then returns as the page draw did")
+    put(KEYH, body, f"logo ({len(body)} of {end - KEYH} bytes): draws the wordmark, then returns as the page draw did")
     import m9_info_iso
     out[-1]["verified"] = m9_info_iso.verify(s) + mt._verify_code(a, a.listing)
     return out
@@ -146,6 +150,7 @@ def patches(img: bytes) -> list[dict]:
 
 def apply(img: bytes) -> bytes:
     assert struct.unpack_from("<I", img, KEYH_SLOT - B)[0] != KEYH, "apply XLAB's INFO patches first: the room is Pro Max's custom-INFO key handler"
+    assert not mt.V14 or mt._refs(img, KEYH, KEYH_END14) == [], "apply XLAB's INFO patches first: the panel's key code still goes to the custom-INFO key handler"
     out = bytearray(img)
     for p in patches(img):
         o = p["addr"] - B

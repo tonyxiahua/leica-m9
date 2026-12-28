@@ -110,20 +110,31 @@ def apply_text(trans: bytes, data: dict) -> tuple[bytes, list[dict]]:
     return tt.build_trans(parsed, target_size=None), log
 
 
-def load_inputs(path: Path = DATA):
-    data = json.load(open(path, encoding="utf-8"))
-    if "_from" in data:                                   # an edition's file: another text file with single keys replaced
+def load_text(path: Path) -> dict:
+    """a text file; one with "_from" is another text file with single keys replaced (an edition's file), and that one
+    may be made of a third the same way (an edition of XLAB 22: promax22_<edition> <- promax22 <- promax20)"""
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    if "_from" in data:
         over = data
-        data = json.load(open(path.parent / over.pop("_from"), encoding="utf-8"))
+        data = load_text(path.parent / over.pop("_from"))
         for addr, slot in over.pop("_bf547_text", {}).items():
             data["_bf547_text"][addr] = dict(data["_bf547_text"][addr], **slot)
+        for name in [k for k in over if not k.startswith("_")]:      # a language table: key by key, null takes a key out
+            table = dict(data.get(name, {}), **over.pop(name))
+            data[name] = {k: v for k, v in table.items() if v is not None}
         data.update(over)
+    return data
+
+
+def load_inputs(path: Path = DATA):
+    data = load_text(path)
     _g, pol, st, base = fl.stock_luts()
     bid = data.get("_base", pol["bases"][0]["id"])
     base = g.Base(next(b for b in pol["bases"] if b["id"] == bid), st.key)
     base.id = bid
     extra = {k: data[k] for k in ("_bf547_text", "_bf547_info_i18n", "_bf547_info_iso", "_bf547_info_grid", "_bf547_info_dots",
-                                   "_bf547_menu_order", "_bf547_menu_tabs", "_bf547_about", "_bf547_v17", "_bf547_v18", "_bf547_v20", "_qr_url", "_film_looks",
+                                   "_bf547_menu_order", "_bf547_menu_tabs", "_bf547_about", "_bf547_v17", "_bf547_v18", "_bf547_v20", "_bf547_v22_cells", "_qr_url", "_film_looks",
                                    "_edition", "_about_version")
              if k in data}
     # an edition of XLAB 20 (scripts/m9_v20_edition.py): named here, before the XLAB 20 scripts are loaded
@@ -151,11 +162,14 @@ def patch_text_slots(bf547: bytes, slots: dict) -> bytes:
     return bytes(out)
 
 
+PM_BASES = {"promax_v1.2": "v1.2", "promax_v1.3": "v1.3", "promax_v1.4": "v1.4"}     # XLAB on Pro Max: m9_base12.configure()
+
+
 def make(st, base, data):
     try:
         return _make(st, base, data)
     finally:
-        if getattr(base, "id", "") in ("promax_v1.2", "promax_v1.3"):
+        if getattr(base, "id", "") in PM_BASES:
             import m9_base12
             m9_base12.restore()
 
@@ -176,14 +190,17 @@ def _make(st, base, data):
     v18 = data.pop("_bf547_v18", False)                   # XLAB 18: XLAB 17 with Daylight, Tungsten first and no "3100 K"
     qr_url = data.pop("_qr_url", "")                      # XLAB 19: the address of the QR code on the about page
     v20 = data.pop("_bf547_v20", False)                   # XLAB 20: film page with descriptions and emblems, black and white row
+    v22_cells = bool(data.pop("_bf547_v22_cells", False)) # XLAB 22: the DELETE panel as a cursor on the INFO page (m9_v22_cells)
     film_looks = data.pop("_film_looks", True)
-    pm = {"promax_v1.2": "v1.2", "promax_v1.3": "v1.3"}.get(getattr(base, "id", ""))   # XLAB on Pro Max v1.2 / v1.3
+    pm = PM_BASES.get(getattr(base, "id", ""))            # XLAB on Pro Max v1.2 / v1.3 / v1.4
     v12 = pm is not None
     trans, log = apply_text(base.leaf("GUI/TRANS"), data)
     tree = parse_wad(base.dec)
     if build_wad(tree) != base.dec:
         raise SystemExit("re-packing the unchanged base does not reproduce it; refusing to build")
     set_leaf(tree, "GUI/TRANS", trans)
+    for path in getattr(base, "info", {}).get("derived_leaves") or {}:     # Pro Max v1.4: the fonts with the Latin letters
+        set_leaf(tree, path, base.leaf(path))                              # of v1.3 (m9_v22_font.py, pinned in the policy)
     if film_looks:
         looks = json.load(open(fl.OUT / "looks.json", encoding="utf-8"))
         set_leaf(tree, "LUTS/PROCESS/LUTS", fl.apply_looks(base.leaf("LUTS/PROCESS/LUTS"), looks))
@@ -191,7 +208,7 @@ def _make(st, base, data):
         bf = patch_text_slots(base.leaf("BF547"), slots)
         if v12:                                           # XLAB on Pro Max v1.2: its own INFO page off, new layout
             import m9_base12
-            m9_base12.check(base.leaf("BF547"))
+            m9_base12.check(base.leaf("BF547"), pm) if pm == "v1.4" else m9_base12.check(base.leaf("BF547"))
             m9_base12.configure(pm)
             if info_i18n:
                 bf = m9_base12.apply_info_off(bf)
@@ -218,9 +235,18 @@ def _make(st, base, data):
                 raise SystemExit("_bf547_menu_order and _bf547_menu_tabs both rewrite the main menu table")
             import m9_menu_order
             bf = m9_menu_order.apply(bf)
+        if v22_cells and not (pm == "v1.4" and str(info_dots) == "4c" and v17 and menu_tabs):
+            raise SystemExit("_bf547_v22_cells needs Pro Max v1.4, _bf547_info_dots \"4c\", _bf547_menu_tabs and _bf547_v17")
+        if str(info_dots) == "4c" and not v22_cells:
+            raise SystemExit("_bf547_info_dots \"4c\" leaves the third row to _bf547_v22_cells")
+        if menu_tabs or v17:                              # what the other stages do differently with it (set both ways)
+            import m9_menu_tabs
+            import m9_v17
+            m9_v17.INFO_CELLS = v22_cells
+            m9_menu_tabs.panel_row(not v22_cells)
         if menu_tabs or about:
-            if pm != "v1.3" or not info_i18n:
-                raise SystemExit("_bf547_menu_tabs / _bf547_about need Pro Max v1.3 and _bf547_info_i18n (their room is free only then)")
+            if pm not in ("v1.3", "v1.4") or not info_i18n:
+                raise SystemExit("_bf547_menu_tabs / _bf547_about need Pro Max v1.3 or v1.4 and _bf547_info_i18n (their room is free only then)")
         if menu_tabs:
             import m9_menu_tabs
             bf = m9_menu_tabs.apply(bf)
@@ -236,7 +262,7 @@ def _make(st, base, data):
                 raise SystemExit("_qr_url needs _bf547_v18")
             if edition:                                       # an edition says what it is where the page says "XLAB Version"
                 import m9_v20_edition
-                m9_v17.AB_VER = m9_v20_edition.about_label(base.leaf("GUI/FONT1"))
+                m9_v17.AB_VER = m9_v20_edition.about_label(base.leaf("GUI/FONT1")) or m9_v17.AB_VER
             bf = m9_v17.apply(bf, ver, m9_v17.WB_ORDER18 if v18 else None, qr_url or None)
         elif v18 or qr_url:
             raise SystemExit("_bf547_v18 and _qr_url need _bf547_v17")
@@ -254,6 +280,9 @@ def _make(st, base, data):
             bf = m9_v20.apply(bf, chars, block, (m9_v20_looks.thumb_mats(luts0), m9_v20_looks.thumb_mats(luts)))
             set_leaf(tree, "GUI/FONT1", font)
             set_leaf(tree, "LUTS/PROCESS/LUTS", luts)
+        if v22_cells:
+            import m9_v22_cells
+            bf = m9_v22_cells.apply(bf)
         set_leaf(tree, "BF547", bf)
     return build_wad(tree), trans, log
 

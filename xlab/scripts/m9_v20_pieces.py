@@ -114,6 +114,12 @@ def make() -> dict:
 
 
 def load() -> dict:
+    if _ed.ED and _ed.ED.get("pick"):                     # a pick has no file: its pieces are in the files of XLAB 20 and its editions
+        pool = {}
+        for f in sorted(OUT.parent.glob("v20_pieces*.json")):
+            for k, v in json.load(open(f)).items():
+                assert pool.setdefault(k, v) == v, f"{f.name}: another picture of {k}"
+        return {k: (pool[k]["w"], pool[k]["h"], bytes.fromhex(pool[k]["data"])) for k in PIECES}
     return {k: (v["w"], v["h"], bytes.fromhex(v["data"])) for k, v in json.load(open(OUT)).items()}
 
 
@@ -143,6 +149,7 @@ if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--preview":
         preview(sys.argv[2])
     else:
+        assert not (_ed.ED and _ed.ED.get("pick")), "a pick has no file of pieces"
         OUT.write_text(json.dumps(make(), indent=1) + "\n")
         p = load()
         print(len(p), "pieces,", sum(4 + w * h for w, h, _d in p.values()), "bytes in the font:", {k: (w, h) for k, (w, h, _d) in p.items()})

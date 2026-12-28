@@ -52,7 +52,23 @@ import m9_v20_looks as lk  # noqa: E402
 B = 0x20000
 C1, C2 = (0x6E958, 0x6EC34), (0xA5D6C, 0xA5E7C)
 DATA_ROOMS = [(0xA88C8, 0xA8B1C), (0xA45F4, 0xA475C), (0xA7894, 0xA79A0), (0xA87B4, 0xA8884)]
+# Pro Max v1.4 took the second of these and 104 bytes in the middle of the first for its own code (0xa89b0, 0xa4600,
+# 0xa46ac). On it: what is left of the first, 0x9f344..0x9f4c8 (stock code nothing refers to; check() looks) and the
+# part of m9_menu_tabs' room N1 that it leaves for this.
+DATA_ROOMS14 = [(0xA88C8, 0xA89B0), (0x9F344, 0x9F4C8), (0xA7894, 0xA79A0), (0xA87B4, 0xA8884), (0xA8A1C, 0xA8B1C),
+                (mt.N1_CODE_END, mt.STATE14)]
+
+
+def data_rooms() -> list:
+    return DATA_ROOMS14 if mt.V14 else DATA_ROOMS
 SATV_ID = 0x10FD                                         # the saturation row of the menu (see bw_get)
+SATV_ID14 = 0x10FB                                       # on Pro Max v1.4, where 0x10fd is its "C mode": the id of the row
+#                                                          "Film simulation", which m9_menu_tabs takes out of the menu (as
+#                                                          BW_ID is the one of "Image quality"); check() looks for both
+
+
+def satv_id() -> int:
+    return SATV_ID14 if mt.V14 else SATV_ID
 W_POPUP, W_OPTS, W_N, W_SEL = 0x50, 0x98, 0x9C, 0xA0     # a row's widget: its popup, option list, options, option under the cursor
 ROW_Y, ROW_H = 32, 34
 SAT_ID, BW_ID, LOOK_ID, GRAIN_ID, DATE_ID = 0x100D, 0x10FC, 0x10F8, 0x10F9, 0x10FA
@@ -191,10 +207,13 @@ def check(img: bytes) -> dict:
     # nothing knows the new id
     for o2 in range(0, len(img) - 3, 2):
         w0, w1 = struct.unpack_from("<HH", img, o2)
-        assert not (w0 & 0xFF00 == 0xE100 and w1 in (BW_ID, SATV_ID) and not w0 & 0x40), f"{B + o2:#x}: a constant {w1:#x}"
+        assert not (w0 & 0xFF00 == 0xE100 and w1 in (BW_ID, satv_id()) and not w0 & 0x40), f"{B + o2:#x}: a constant {w1:#x}"
     # the rooms: nothing refers to them
-    for lo, hi in [C1, C2] + DATA_ROOMS:
-        refs = m9_rooms.room_refs(img, lo, hi)
+    rooms = [C1, C2] + data_rooms()
+    for lo, hi in rooms:
+        # (on v1.4 the first data room is in two parts, and the stock code in one calls into the other)
+        own = rooms + ([(mt.N1, mt.N1_END)] if mt.V14 else [])      # ... and the last one is a part of m9_menu_tabs' N1
+        refs = [r for r in m9_rooms.room_refs(img, lo, hi) if not any(a <= r[0] < b for a, b in own)]
         assert not refs, f"room {lo:#x}..{hi:#x} is referred to: {[(hex(a), hex(t), k) for a, t, k in refs[:4]]}"
     lang = [struct.unpack_from("<8I", img, mt.MAIN - B + n * 32) for n in range(mt.MAIN_N)]
     lang = [e for e in lang if mt._cstr(img, e[0]) == "Language"]
@@ -241,12 +260,12 @@ def code_set(a, k: dict, pos: dict) -> None:
     # MEM = the colour level last seen or chosen (a word in the data room, Standard after power on).
     a.label("bw_get")
     a.li16("R3", BW_ID); a.cmp("R1", "==", "R3"); a.if_cc("bg_do")
-    a.li16("R3", SATV_ID); a.cmp("R1", "==", "R3"); a.if_far(k["old_get"], neg=True)
+    a.li16("R3", satv_id()); a.cmp("R1", "==", "R3"); a.if_far(k["old_get"], neg=True)
     a.label("bg_do")
     a.link(0x14); a.st32("FP", -4, "R2"); a.st32("FP", -8, "R1")
     a.call("sat")
     a.li32("P1", pos["mem"])
-    a.ld32("R1", "FP", -8); a.li16("R3", SATV_ID); a.li("R2", 4); a.cmp("R0", "<=u", "R2"); a.if_cc("bg_mono", neg=True)
+    a.ld32("R1", "FP", -8); a.li16("R3", satv_id()); a.li("R2", 4); a.cmp("R0", "<=u", "R2"); a.if_cc("bg_mono", neg=True)
     a.st32("P1", 0, "R0")                                    # colour: remember the level
     a.cmp("R1", "==", "R3"); a.if_cc("bg_out")               # saturation row: the level;  black and white row: off
     a.li("R0", 0); a.jump_s("bg_out")
@@ -260,7 +279,7 @@ def code_set(a, k: dict, pos: dict) -> None:
     # ---------------------------------------------------------------- dispatch chain: R0 object, R1 id, R2 value, [SP + 0xc] flag
     a.label("bw_set")
     a.li16("R3", BW_ID); a.cmp("R1", "==", "R3"); a.if_cc("bs_do")
-    a.li16("R3", SATV_ID); a.cmp("R1", "==", "R3"); a.if_far(k["old_disp"], neg=True)
+    a.li16("R3", satv_id()); a.cmp("R1", "==", "R3"); a.if_far(k["old_disp"], neg=True)
     a.label("bs_do")
     a.push(5); a.link(0x10); a.mov("R7", "R0"); a.mov("R6", "R1"); a.mov("R5", "R2")
     a.call("sat")
@@ -268,7 +287,7 @@ def code_set(a, k: dict, pos: dict) -> None:
     a.li("R1", 4); a.cmp("R0", "<=u", "R1"); a.if_cc("bs_c", neg=True)
     a.st32("P1", 0, "R0")
     a.label("bs_c")
-    a.li16("R3", SATV_ID); a.cmp("R6", "==", "R3"); a.if_cc("bs_bw", neg=True)
+    a.li16("R3", satv_id()); a.cmp("R6", "==", "R3"); a.if_cc("bs_bw", neg=True)
     a.st32("P1", 0, "R5")                                    # saturation row: keep the level; it applies unless black and white is on
     a.cmp("R0", "<=u", "R1"); a.movcc("R0", "R5"); a.jump_s("bs_go")
     a.label("bs_bw")
@@ -314,7 +333,7 @@ def code(a, k: dict, pos: dict, G: dict) -> None:
     a.call(k["tab_key"]); a.mov("R6", "R0")
     a.li32("P0", mt.UIROOT_P); a.ld32("R0", "P0", 0); a.li16("R1", mt.MENU_OFF); a.add("R0", "R0", "R1")
     a.cmp("R7", "==", "R0"); a.if_cc("ke_x", neg=True)
-    a.li32("P0", mt.FM_MODE); a.ld32("R0", "P0", 0); a.li("R1", mt.FILM_PAGE); a.cmp("R0", "==", "R1"); a.if_cc("ke_x", neg=True)
+    a.li32("P0", mt.PAGE_W); a.ld32("R0", "P0", 0); a.li("R1", mt.FILM_PAGE); a.cmp("R0", "==", "R1"); a.if_cc("ke_x", neg=True)
     a.mov("R0", "R7"); a.call(mt.IS_VISIBLE); a.zb("R0", "R0"); a.cmp("R0", "==", 0); a.if_cc("ke_x")
     a.mov("R0", "R7"); a.call("desc")
     a.label("ke_x"); a.mov("R0", "R6"); a.unlink(); a.pop(6); a.rts()
@@ -376,7 +395,7 @@ def code(a, k: dict, pos: dict, G: dict) -> None:
 
 def layout(img: bytes, k: dict, chars: dict | None, block: int) -> dict:
     """Tables and texts in the data rooms. chars: piece -> its character of FONT1 (None: emblems without pieces)."""
-    rooms = [[lo, hi, bytearray()] for lo, hi in DATA_ROOMS]
+    rooms = [[lo, hi, bytearray()] for lo, hi in data_rooms()]
     pos = {"block": block}
 
     def add(name, data, align=1, room=None):
@@ -448,7 +467,7 @@ def patches(img: bytes, chars: dict | None = None, block: int = 0, mats: tuple |
         site(HINT, lambda s: (s.mov("R0", "R7"), s.call(L["desc"])), HINT_END - HINT, "list draw, film page: the description in place of the hint"),
     ]
     put(mt.KEY_SLOT, struct.pack("<I", L["key_ext"]), "MENU list key slot -> key_ext (tab_key, then the description again)")
-    put(mt.MAIN + 4, struct.pack("<I", SATV_ID), "main table, the saturation row: the menu-only id (the level stays visible under black and white)")
+    put(mt.MAIN + 4, struct.pack("<I", satv_id()), "main table, the saturation row: the menu-only id (the level stays visible under black and white)")
     put(SAT_TAB + SAT_KEEP * 20, struct.pack("<5I", 0, 0, 0, 0x100, 0), "saturation list: it ends after High")
     put(k["page_rec"], struct.pack("<3I", pos["film"], pos["film"], pos["film"] + 4 * 32), "page table: the film page is the new table of four rows")
     nops = bytearray(img[SP_MOVES[0] - B:SP_MOVES[-1] + 2 - B])

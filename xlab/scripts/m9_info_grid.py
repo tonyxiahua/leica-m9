@@ -321,7 +321,12 @@ def entry(img: bytes, addr: int, first: bytes, what: str) -> None:
 
 def check_base(img: bytes) -> None:
     """Everything the new routine relies on, in an image that has m9_info_i18n and m9_info_iso applied."""
-    assert struct.unpack_from("<I", img, SLOT - B)[0] == DRAW, "INFO draw slot does not point at Pro Max's routine"
+    import m9_base12
+    if m9_base12.VIA_PANEL:                       # Pro Max v1.4: the slot holds the DELETE panel's draw, which jumps here
+        pc = next(pc for pc, _o, n, _w in m9_base12.INFO_JUMPS if n == DRAW)
+        assert img[pc - B:pc - B + 4] == m9_base12.jump_l(pc, DRAW), "the panel's draw does not jump to Pro Max's routine"
+    else:
+        assert struct.unpack_from("<I", img, SLOT - B)[0] == DRAW, "INFO draw slot does not point at Pro Max's routine"
     entry(img, DRAW, bytes.fromhex("e305" "00e80c00" "2832"), "Pro Max info_draw")       # push; LINK 0x30; P5 = R0
     entry(img, DRAW_END - 12, bytes.fromhex("4530" "01e80000" "a305"), "end of Pro Max info_draw")
     link = lambda n: struct.pack("<HH", 0xE800, n >> 2)

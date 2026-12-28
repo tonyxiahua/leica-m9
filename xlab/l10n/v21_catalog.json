@@ -1,0 +1,189 @@
+{
+ "_about": "自选版（XLAB 21C）的胶片清单：scripts/m9_pick.py 从这里任选四款做成一份固件，800T 固定占一格。每款写明它出自哪条版本线（from：l10n/v20_editions.json 里的名字，空 = XLAB 20 本身）——菜单名字、标志、两行说明都取自那条线；data 是色彩数据所在的文件（没写就是那条线自己的文件）；short 是胶片风格一行说明里列出四款时用的短名（四款之间用逗号加空格隔开；那样超过 300 像素时只用逗号）。四款按本清单的先后排在菜单里。edition：自选版在相机里的版本文字、关于页的字样和数字、说明里的标注。emblems：XLAB 20 本身两款的标志（与 scripts/m9_v20.py 里的相同，测试会核对）。look_pieces：只有 XLAB 20 本身那四款用到的标志字块，自选版没选到的就不放进字库。",
+ "edition": {
+  "title": "自选版",
+  "version": "XLAB21C",
+  "about": "Custom Edition",
+  "about_version": "21",
+  "line": "XLAB 21",
+  "tag": "21C:"
+ },
+ "looks": [
+  {
+   "id": "PORTRA160",
+   "from": "kodak",
+   "data": "lab.json",
+   "short": "P160"
+  },
+  {
+   "id": "PORTRA400",
+   "from": "kodak",
+   "data": "lab.json",
+   "short": "P400"
+  },
+  {
+   "id": "EKTAR",
+   "from": "kodak",
+   "data": "lab.json",
+   "short": "Ektar"
+  },
+  {
+   "id": "GOLD200",
+   "from": "kodak",
+   "data": "lab.json",
+   "short": "Gold"
+  },
+  {
+   "id": "C200",
+   "from": "fuji",
+   "data": "lab.json",
+   "short": "C200"
+  },
+  {
+   "id": "400H",
+   "from": "fuji",
+   "data": "lab.json",
+   "short": "400H"
+  },
+  {
+   "id": "XTRA400",
+   "from": "fuji",
+   "data": "lab.json",
+   "short": "X-TRA"
+  },
+  {
+   "id": "VELVIA",
+   "from": "fuji",
+   "data": "lab.json",
+   "short": "Velvia"
+  },
+  {
+   "id": "5207",
+   "from": "",
+   "data": "lab.json",
+   "short": "5207"
+  },
+  {
+   "id": "5219",
+   "from": "",
+   "data": "lab.json",
+   "short": "5219"
+  },
+  {
+   "id": "TX200",
+   "from": "mono",
+   "short": "TX200"
+  },
+  {
+   "id": "TX400",
+   "from": "mono",
+   "short": "TX400"
+  },
+  {
+   "id": "TX1600",
+   "from": "mono",
+   "short": "TX1600"
+  },
+  {
+   "id": "TX3200",
+   "from": "mono",
+   "short": "TX3200"
+  },
+  {
+   "id": "TX200S",
+   "from": "sepia",
+   "short": "S200"
+  },
+  {
+   "id": "TX400S",
+   "from": "sepia",
+   "short": "S400"
+  },
+  {
+   "id": "TX1600S",
+   "from": "sepia",
+   "short": "S1600"
+  },
+  {
+   "id": "TX3200S",
+   "from": "sepia",
+   "short": "S3200"
+  }
+ ],
+ "emblems": {
+  "5207": {
+   "face": "YELLOW",
+   "band": "INK",
+   "pieces": [
+    [
+     "kodok",
+     "b1",
+     "KRED"
+    ],
+    [
+     "cine",
+     "b2",
+     "WHITE"
+    ],
+    [
+     "n5207",
+     "name",
+     "INK"
+    ],
+    [
+     "s250d",
+     "s",
+     "INK"
+    ],
+    [
+     "bar",
+     "bar",
+     "INK"
+    ]
+   ]
+  },
+  "5219": {
+   "face": "YELLOW",
+   "band": "INK",
+   "pieces": [
+    [
+     "kodok",
+     "b1",
+     "KRED"
+    ],
+    [
+     "cine",
+     "b2",
+     "WHITE"
+    ],
+    [
+     "n5219",
+     "name",
+     "INK"
+    ],
+    [
+     "s500t",
+     "s",
+     "INK"
+    ],
+    [
+     "bar",
+     "bar",
+     "INK"
+    ]
+   ]
+  }
+ },
+ "look_pieces": [
+  "kodok",
+  "cine",
+  "n5207",
+  "s250d",
+  "n5219",
+  "s500t",
+  "fujifolm",
+  "pro",
+  "n400h",
+  "nxtra"
+ ]
+}

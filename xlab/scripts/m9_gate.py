@@ -169,9 +169,27 @@ class Base:
             raise RuntimeError(f"基础包 {info['id']} 的文件与策略登记的 SHA-256 不符")
         self.path, self.raw = path, raw
         self.dec, self.nodes = open_upd(raw, key)
+        self.info, self._key, self._derived = info, key, {}
 
     def leaf(self, path: str) -> bytes:
-        return blob(self.dec, self.nodes[path])
+        """The leaf that packages built on this base are compared with. It is the file's own leaf, except for the leaves
+        listed under "derived_leaves" of a base that has "latin_from" (Pro Max v1.4, XLAB 22): for those it is what
+        scripts/m9_v22_font.py makes of this base's font and the font of the base named there (the Latin letters and
+        digits as that base draws them, 2026-12-26: the owner does not want the new typeface). The result is pinned
+        by its SHA-256 in the policy, so another version of that script cannot move the reference unnoticed."""
+        own = blob(self.dec, self.nodes[path])
+        want = (self.info.get("derived_leaves") or {}).get(path)
+        if not want:
+            return own
+        if path not in self._derived:
+            import m9_v22_font
+            src = Base(self.info["latin_from"], self._key)
+            got = m9_v22_font.derive(path, own, src.leaf(path))
+            if sha256(got) != want:
+                raise RuntimeError(f"基础包 {self.info['id']} 的 {path} 按 {self.info['latin_from']['id']} 的英文数字字形换算后，"
+                                   "与策略登记的 SHA-256 不符")
+            self._derived[path] = got
+        return self._derived[path]
 
 
 def slot_ranges(slots: list[dict]) -> list[tuple[int, int, dict]]:
@@ -616,11 +634,34 @@ def run_gate(cand_path: Path, policy: dict | None = None, legacy: bool = True) -
             except Exception as e:  # noqa: BLE001
                 res["notes"].append(f"基础包 {info.get('id')} 不可用：{e}")
                 continue
-            if set(cand_base.nodes) == set(nodes) and same_outside_slots(
-                    cand_base.leaf("BF547"), blob(dec, nodes["BF547"]), info.get("bf547_text_slots", []),
-                    info.get("bf547_patch_sets", [])):
+            if set(cand_base.nodes) != set(nodes):
+                continue
+            if same_outside_slots(cand_base.leaf("BF547"), blob(dec, nodes["BF547"]), info.get("bf547_text_slots", []),
+                                  info.get("bf547_patch_sets", [])):
+                try:                                    # a base with derived leaves: they have to come out as registered
+                    for q in info.get("derived_leaves") or {}:
+                        cand_base.leaf(q)
+                except Exception as e:  # noqa: BLE001
+                    res["notes"].append(f"基础包 {info.get('id')} 不可用：{e}")
+                    continue
                 ref, base = cand_base, info
                 break
+            # 自选版（scripts/m9_pick.py）的表格和文字按“先放得下的那块”排，个别组合会写到 XLAB 20 那几块空间里
+            # 已登记各版都没用到的字节（3060 种里两种，2026-12-26）。那几块空间整块都是 XLAB 20 划定的（m9_v20.DATA_ROOMS、
+            # C1、C2，每次出包逐字节核对无人引用），所以认基础包时把整块算进去，与自选版规则 m9_pick.places() 一致
+            # （用户 2026-12-26 同意：“改门禁规则”）。这样认出的包只有是自选版才可能通过：下面要按四款重做一遍逐字节相同；
+            # 不是自选版的，BF547 仍按登记的位置逐字节查（check_text_slots），多出的字节照样判不过。
+            if info.get("luts_rule") == "film_looks" and info.get("picks", True):
+                import m9_pick
+                if not m9_pick.places(blob(dec, nodes["BF547"]), cand_base.leaf("BF547"), info):
+                    ref, base = cand_base, info
+                    res["notes"].append(f"基础包按 {info['name']} 认：主程序与它的差别都在登记的位置或 XLAB 20 划定的那几块空间之内，"
+                                        "其中有字节落在已登记各版用过的范围之外（只有自选版可以这样）")
+                    break
+    if base and base.get("derived_leaves"):
+        res["notes"].append(f"参照包里 {'、'.join(sorted(base['derived_leaves']))} 不是按文件里的原样比的：比的是 scripts/m9_v22_font.py 用 "
+                            f"{base['latin_from']['id']} 的英文数字字形换回去以后的字库（SHA-256 登记在策略里，这次重新算出来与登记一致）；"
+                            "其中 FONT2 比文件里的短，给词库腾出内存。")
     res["reference"] = base["id"] if base else "stock"
     res["reference_name"] = base["name"] if base else "官方 1.216"
 
@@ -694,6 +735,30 @@ def run_gate(cand_path: Path, policy: dict | None = None, legacy: bool = True) -
 
     # G5 checkers
     errs = []
+    # A pick ("自选版", scripts/m9_pick.py): any four looks of the catalogue l10n/v21_catalog.json in one package. It has no
+    # registration of its own. A package of a registered base whose font is not on the list is looked at as one: which four
+    # catalogue looks its colour data holds, and whether making those four again gives this very file. Only then the list
+    # of registered fonts / colour data / patch sets is not asked; the rules for each part still are.
+    pick = None
+    if base and base.get("luts_rule") == "film_looks" and base.get("picks", True) \
+            and all(p in changed and p in nodes for p in ("BF547", "GUI/FONT1", "LUTS/PROCESS/LUTS")):
+        fsha = sha256(blob(dec, nodes["GUI/FONT1"]))
+        if not any(r["sha256"] == fsha and r.get("base") == base["id"] for r in policy.get("font_variants", [])):
+            import m9_pick
+            ids = m9_pick.identify(blob(dec, nodes["LUTS/PROCESS/LUTS"]), ref.leaf("LUTS/PROCESS/LUTS"))
+            if ids:
+                try:
+                    same = m9_pick.rebuild(ids) == raw
+                except Exception as e:  # noqa: BLE001
+                    same = False
+                    res["notes"].append(f"自选版：{e}")
+                if same:
+                    pick = res["pick"] = ids
+                    res["notes"].append(f"自选版（XLAB 21C，scripts/m9_pick.py）：色彩数据里是清单 l10n/v21_catalog.json 的 {'、'.join(ids)}；"
+                                        "按这四款重新做一遍，得到的包与本包逐字节相同。自选版没有逐份登记，也没有任何一份上过相机："
+                                        "它与已登记的各版是同一套指令、写同样的位置，只是四款的名字、标志、说明和色彩数据随所选。")
+                else:
+                    errs.append(f"色彩数据里是清单的 {'、'.join(ids)}，但按这四款重新做出来的包与本包不同：不是 scripts/m9_pick.py 做出的自选版")
     for p in changed:
         kind = policy["checked_leaves"].get(p)
         if kind is None:
@@ -713,12 +778,14 @@ def run_gate(cand_path: Path, policy: dict | None = None, legacy: bool = True) -
             le = m9_v20_looks.check_luts(new_b, ref.leaf(p))
             luts_sha = sha256(new_b)
             known = [r for r in policy.get("luts_variants", []) if r["path"] == p and r["sha256"] == luts_sha and r.get("base") == base["id"]]
-            if not known:
+            if pick:
+                res["notes"].append(f"{p}：自选版的色彩数据，四款写在风格值 1、5、3、4 的位置，800T 一个字节不变")
+            elif not known:
                 le.append("这份色彩数据不在策略登记的清单里（luts_variants）")
             else:
                 res["notes"].append(f"{p}：{known[0]['name']}（{known[0]['evidence']}）。{known[0].get('note', '')}")
             if not le:
-                res["luts_variant"] = known[0]["name"]
+                res["luts_variant"] = "自选版：" + "、".join(pick) if pick else known[0]["name"]
             errs += [f"{p}: {e}" for e in le]
         elif kind == "luts":
             le = check_luts(new_b, ref.leaf(p), policy.get("luts_protected"))
@@ -731,7 +798,7 @@ def run_gate(cand_path: Path, policy: dict | None = None, legacy: bool = True) -
                 errs += [f"LUTS: {e}" for e in le]
         elif kind == "trans":
             e2, ch = check_trans(new_b, ref.leaf(p), blob(dec, nodes["GUI/FONT1"]), blob(dec, nodes["GUI/FONT2"]),
-                                 policy["trans_max_line_px"], policy.get("trans_max_size"),
+                                 policy["trans_max_line_px"], (base or {}).get("trans_max_size") or policy.get("trans_max_size"),
                                  policy.get("trans_only_in"),
                                  blob(dec, nodes["BF547"]) if "BF547" in nodes else None,
                                  policy.get("trans_key_max_px"))
@@ -745,11 +812,24 @@ def run_gate(cand_path: Path, policy: dict | None = None, legacy: bool = True) -
                      if r["path"] == p and r["sha256"] == fsha and (not base or r.get("base") == base["id"])]
             if not base:
                 ef.append("只有基于已登记基础包的包可以带改过的字库")
+            elif pick:
+                res["notes"].append(f"{p}：自选版的字库，新码位是所选四款的标志文字，另有它们的说明文字")
             elif not known:
                 ef.append("这份字库不在策略登记的清单里（font_variants）")
             else:
                 res["notes"].append(f"{p}：{known[0]['name']}（{known[0]['evidence']}）。{known[0].get('note', '')}")
             errs += [f"{p}: {e}" for e in ef]
+        elif kind == "bf547" and base and pick:
+            import m9_pick
+            errs += [f"BF547: {e}" for e in m9_pick.places(new_b, ref.leaf(p), base)]
+            runs = []
+            for lo, hi in diff_ranges(new_b, ref.leaf(p)):
+                if runs and lo - runs[-1][1] <= 64:
+                    runs[-1][1] = hi
+                else:
+                    runs.append([lo, hi])
+            res["bf547_ranges"] = [{"file": f"0x{lo:06x}..0x{hi:06x}", "va": hex(lo + 0x20000), "bytes": hi - lo, "zone": "自选版（XLAB 21C）"}
+                                   for lo, hi in runs]
         elif kind == "bf547" and base:
             e3, notes, ranges = check_text_slots(new_b, ref.leaf(p), base.get("bf547_text_slots", []),
                                                  blob(dec, nodes["GUI/FONT1"]), blob(dec, nodes["GUI/FONT2"]),
@@ -763,27 +843,26 @@ def run_gate(cand_path: Path, policy: dict | None = None, legacy: bool = True) -
             res["notes"] += notes
             res["bf547_ranges"] = ranges
     # colour data that belongs to a patch set of the main program (the set's menu names its looks): both or neither
-    if base:
+    if base and not pick:
         sets_on = {r["zone"] for r in res.get("bf547_ranges", [])}
         p_luts = "LUTS/PROCESS/LUTS"
         cur = sha256(blob(dec, nodes[p_luts])) if p_luts in changed and p_luts in nodes else None
-        pairs = {}
-        for r in policy.get("luts_variants", []):
-            if r.get("base") == base["id"] and r.get("with_set"):
-                pairs.setdefault(r["with_set"], set()).add(r["sha256"])
-        for name, shas in pairs.items():
-            if (name in sets_on) != (cur in shas):
-                errs.append(f"补丁「{name}」和它登记的色彩数据（luts_variants）必须同时出现：菜单里的胶片名字和色彩数据要对得上")
+        # A file may be registered with more than one set (XLAB 21's editions have the font of the edition they are made
+        # of). A set that is there needs one of its files; a file that is there needs one of its sets.
+        def together(variants, cur_sha, what, why):
+            by_set, by_file = {}, {}
+            for r in variants:
+                if r.get("base") == base["id"] and r.get("with_set"):
+                    by_set.setdefault(r["with_set"], set()).add(r["sha256"])
+                    by_file.setdefault(r["sha256"], set()).add(r["with_set"])
+            out = [name for name, shas in by_set.items() if name in sets_on and cur_sha not in shas]
+            out += [name for name in sorted(by_file.get(cur_sha, ())) if not by_file[cur_sha] & sets_on]
+            return [f"补丁「{name}」和它登记的{what}必须同时出现：{why}" for name in dict.fromkeys(out)]
+        errs += together(policy.get("luts_variants", []), cur, "色彩数据（luts_variants）", "菜单里的胶片名字和色彩数据要对得上")
         # the same for a font that is registered with a set (the editions of XLAB 20: the emblems' lettering and the descriptions)
         p_font = "GUI/FONT1"
         cur_f = sha256(blob(dec, nodes[p_font])) if p_font in changed and p_font in nodes else None
-        pairs_f = {}
-        for r in policy.get("font_variants", []):
-            if r.get("base") == base["id"] and r.get("with_set"):
-                pairs_f.setdefault(r["with_set"], set()).add(r["sha256"])
-        for name, shas in pairs_f.items():
-            if (name in sets_on) != (cur_f in shas):
-                errs.append(f"补丁「{name}」和它登记的字库（font_variants）必须同时出现：标志和说明文字在字库里")
+        errs += together(policy.get("font_variants", []), cur_f, "字库（font_variants）", "标志和说明文字在字库里")
     gate("G5", "逐项内容检查", errs)
 
     # G6

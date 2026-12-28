@@ -42,11 +42,13 @@ DATA_FUJI = LAB / "film_looks" / "fuji.json"
 # (file, name in the file) -> look value
 SOURCES = {(DATA_FUJI, "400H"): 1, (DATA, "5207"): 5, (DATA_FUJI, "XTRA400"): 3, (DATA, "5219"): 4}
 import m9_v20_edition as _ed  # noqa: E402
-if _ed.ED:                                                       # an edition: another set of four looks (m9_v20_edition.py)
-    SOURCES = {(LAB / "film_looks" / l["file"], l["look"]): v for l, v in zip(_ed.ED["looks"], _ed.VALUES)}
+if _ed.THIS:                                                     # an edition: another set of four looks (m9_v20_edition.py)
+    SOURCES = {(LAB / "film_looks" / l["file"], l["look"]): v for l, v in zip(_ed.THIS["looks"], _ed.VALUES)}
 LOOK_OF = {name: look for (_f, name), look in SOURCES.items()}
 LOOKS = sorted(LOOK_OF.values())
 SIZE = 565005
+SIZE14 = 566032                                                  # Pro Max v1.4: 1027 bytes more at the end, other tables changed;
+#                                                                  header, PLACE_LIST and every byte of spans() as in v1.3 (2026-12-26)
 TABS, MATS = 0x648C0, 0xB44                                      # header words 1 and 2
 LOOK_T, LOOK_M, NLOOK = 60, 13, 5
 PLACES = [0x5000, 0x66F4, 0x7DE8, 0x94DC, 0x878C0]               # correction tables of looks 1..5 (BF547: PLACE_LIST)
@@ -161,7 +163,7 @@ def adobe(mat):
 # ------------------------------------------------------------------ the file
 def header_ok(luts: bytes) -> bool:
     h = struct.unpack_from("<13I", luts, 0)
-    return len(luts) == SIZE and h[1] == TABS and h[2] == MATS
+    return len(luts) in (SIZE, SIZE14) and h[1] == TABS and h[2] == MATS
 
 
 def spans() -> list[tuple[int, int, str]]:

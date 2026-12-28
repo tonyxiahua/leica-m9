@@ -1,0 +1,72 @@
+{
+ "_about": "The editions of XLAB 22 (Pro Max v1.4), in the form of l10n/v20_editions.json (scripts/m9_v20_edition.py): each is \"of\" an edition of XLAB 20 and has its menu, emblems and descriptions. Kodok and Fujifolm have the colour data of XLAB 21 (film_looks/lab.json), as XLAB 22's own mix has; black and white and sepia have XLAB 20's (film_looks/bw.json), there is no other. 2026-12-27, the user (through the main session): \"四个胶片版本也做成 22 再公布\". The ten colour looks have the second description line of l10n/v22_desc_looks.json (\"second_lines\"; the user, through the main session, 2026-12-27: \"按新色彩改写\", \"按这稿定\"). mix22 is XLAB 22 itself: XLAB 21's mix (Pro 400H, 5207, X-TRA 400, 5219) with those lines; its patch set is the one the editions are alternatives to. 2026-12-28 (the user): releases are numbered major.minor.patch from here on and the camera shows the same number: XLAB 22 is 2.2.0 (tag xlab-v2.2.0, editions xlab-v2.2.0-kodok / -fujifolm / -mono / -sepia). The Firmware row reads v2.2.0 and v2.2.0K / F / M / S (\"version\"; the place holds 7 characters), the about page's dot number is 2.2 (\"about_version\"), the film look row's tag is v2.2.0K: and so on (\"relabel\"). \"line\", the set names and the file names keep XLAB 22, the name of the build.",
+ "mix22": {
+  "of": "",
+  "data": "lab.json",
+  "line": "XLAB 22",
+  "title": "混合款",
+  "version": "v2.2.0",
+  "about_version": "2.2",
+  "text": "promax22_l10n.json",
+  "second_lines": "v22_desc_looks.json",
+  "set": "XLAB 22：XLAB 21 混合款的菜单、INFO 页、关于页和胶片页，装在 Pro Max v1.4 上"
+ },
+ "kodak22": {
+  "of": "kodak",
+  "data": "lab.json",
+  "line": "XLAB 22",
+  "title": "柯达版",
+  "version": "v2.2.0K",
+  "about_version": "2.2",
+  "text": "promax22_kodak_l10n.json",
+  "relabel": [
+   "20K:",
+   "v2.2.0K:"
+  ],
+  "set": "XLAB 22 柯达版：Portra 160、Portra 400、Ektar 100、Gold 200（XLAB 21 的调子），装在 Pro Max v1.4 上（800T 不变）",
+  "second_lines": "v22_desc_looks.json"
+ },
+ "fuji22": {
+  "of": "fuji",
+  "data": "lab.json",
+  "line": "XLAB 22",
+  "title": "富士版",
+  "version": "v2.2.0F",
+  "about_version": "2.2",
+  "text": "promax22_fuji_l10n.json",
+  "relabel": [
+   "20F:",
+   "v2.2.0F:"
+  ],
+  "set": "XLAB 22 富士版：C200、Pro 400H、X-TRA 400、Velvia 100（XLAB 21 的调子），装在 Pro Max v1.4 上（800T 不变）",
+  "second_lines": "v22_desc_looks.json"
+ },
+ "mono22": {
+  "of": "mono",
+  "data": "bw.json",
+  "line": "XLAB 22",
+  "title": "黑白版",
+  "version": "v2.2.0M",
+  "about_version": "2.2",
+  "text": "promax22_mono_l10n.json",
+  "relabel": [
+   "20M:",
+   "v2.2.0M:"
+  ],
+  "set": "XLAB 22 黑白版：Tri-X 200、400、1600、3200（XLAB 20 黑白版的色彩数据），装在 Pro Max v1.4 上（800T 不变）"
+ },
+ "sepia22": {
+  "of": "sepia",
+  "data": "bw.json",
+  "line": "XLAB 22",
+  "title": "褐色版",
+  "version": "v2.2.0S",
+  "about_version": "2.2",
+  "text": "promax22_sepia_l10n.json",
+  "relabel": [
+   "20S:",
+   "v2.2.0S:"
+  ],
+  "set": "XLAB 22 褐色版：褐色调的 Tri-X 200、400、1600、3200（XLAB 20 褐色版的色彩数据），装在 Pro Max v1.4 上（800T 不变）"
+ }
+}

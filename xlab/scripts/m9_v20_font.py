@@ -34,7 +34,8 @@ DESC = m9_v20_edition.data_file("desc")                 # l10n/v20_desc.json; an
 
 FIRST_CP = 0x9E00
 MAX_NEW = 32                                             # characters a build may add
-MAX_CHANGED = 16384                                      # bytes of the picture area a build may change
+MAX_CHANGED = 17408                                      # bytes of the picture area a build may change (until 2026-12-26: 16384;
+#                                                          XLAB 20 changes 16.3 thousand, the pick with the longest texts 16685)
 
 
 def entries(font: bytes):
@@ -86,8 +87,8 @@ def advances(font: bytes) -> dict:
 def text_block(font: bytes, desc: dict | None = None) -> bytes:
     """The description lines of every language as one block; every line is checked against the font."""
     import m9_v20 as v
-    desc = desc or json.load(open(DESC, encoding="utf-8"))
     adv = advances(font)
+    desc = desc or m9_v20_edition.descriptions(DESC, lambda t: sum(adv.get(ord(c), 999) for c in t), v.LINE_WIDE)
     head = 4 + 2 * len(v.LANGS) * v.NS
     offs, strs, seen = [], b"", {}
     for lang in v.LANGS:

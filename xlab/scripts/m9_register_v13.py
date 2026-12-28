@@ -154,7 +154,7 @@ def edition_builds(x19: bytes, about20, font1: bytes, luts0: bytes) -> dict:
     import m9_v20_edition as ed
     out = {}
     for name, e in ed.editions().items():
-        v17_20 = about20(ed.about_label(font1, e))            # XLAB 19's program with the about page of this edition
+        v17_20 = about20(ed.about_label(font1, e), e["about_version"])    # XLAB 19's program with the about page of this edition
         with tempfile.TemporaryDirectory(prefix="m9ed_") as tmp:
             d = Path(tmp)
             (d / "bf547.bin").write_bytes(v17_20); (d / "font1.bin").write_bytes(font1); (d / "luts.bin").write_bytes(luts0)
@@ -355,10 +355,10 @@ def main() -> int:
                 assert set(range(o, o + n)) <= cov, f"{name}: {B + o:#x} not registered"
         # the editions of XLAB 20 (scripts/m9_v20_edition.py): a set each, in the places of XLAB 20's set and in its stead
         ev_dir = Path(sys.argv[8]) if len(sys.argv) > 8 and sys.argv[8] else None      # <edition>.txt: evidence of that edition
-        def about20(label):
-            std, v17m.AB_VER = v17m.AB_VER, label
+        def about20(label, version=V20_VERSION):
+            std, v17m.AB_VER = v17m.AB_VER, label or v17m.AB_VER
             try:
-                return v17m.apply(s[7], V20_VERSION, v17m.WB_ORDER18, qr_url())
+                return v17m.apply(s[7], version, v17m.WB_ORDER18, qr_url())
             finally:
                 v17m.AB_VER = std
         eds = edition_builds(s[10], about20, font1, luts0)
@@ -377,7 +377,11 @@ def main() -> int:
             sets.append({"name": e["set"], "alternative_to": V20, "edition": name, "requires": [V19], "evidence": e["evidence"],
                          "note": (f"scripts/m9_v20.py 按版本线 {name}（l10n/v20_editions.json，scripts/m9_v20_edition.py）做出：与「{V20}」是同一套指令、"
                                   f"写同样的位置，只是胶片页的四款换成 {labels}（选项名字、标志、说明各自不同），800T 不变；"
-                                  f"关于页“XLAB Version”那一行写的是“{e['about']}”，胶片风格一行的说明第一句列出这条线的四款。"
+                                  + (f"关于页“XLAB Version”那一行写的是“{e['about']}”，" if e["about"] else "关于页“XLAB Version”那一行不变，")
+                                  + f"关于页的点阵数字是 {e['about_version']}，菜单“固件”一行是“{e['version']}”；"
+                                  + (f"菜单、标志、说明与版本线 {e['layout'] or 'XLAB 20 本身'} 相同（胶片风格一行说明里的版本标注随版本），色彩数据是自己的"
+                                     f"（{'、'.join(sorted({l['file'] for l in e['looks']}))}）。" if "of" in e else "胶片风格一行的说明第一句列出这条线的四款。")
+                                  +
                                   "门禁把它和 XLAB 20 那一组当作二选一：哪一组整套对得上就算哪一组；它的字库和色彩数据必须同时出现。"),
                          "patches": patch_list(b0, s[10], e["img"], sp)})
     finally:
@@ -399,14 +403,18 @@ def main() -> int:
         sha_f, sha_l = g.sha256(e["font"]), g.sha256(e["luts"])
         assert not m9_v20_font.check_font(e["font"], font1) and not m9_v20_looks.check_luts(e["luts"], luts0)
         ev = lambda sha, kept_: e["evidence"] if e["given"] or sha not in kept_ else kept_[sha]["evidence"]
-        pol["font_variants"].append({
-            "path": "GUI/FONT1", "base": "promax_v1.3", "sha256": sha_f, "name": f"XLAB 20 {e['title']}的 FONT1", "with_set": e["set"],
-            "evidence": ev(sha_f, kept_font),
-            "note": (f"scripts/m9_v20_font.py 按版本线 {name} 做出，规则与 XLAB 20 的字库相同：{len(e['chars'])} 个新码位是这条线的标志文字"
-                     f"（l10n/v20_pieces_{name}.json），另有这条线的说明文字（l10n/v20_desc_{name}.json）。")})
+        if sha_f != fsha:                                                            # XLAB 20's own font is on the list already, with no set
+            pol["font_variants"].append({
+                "path": "GUI/FONT1", "base": "promax_v1.3", "sha256": sha_f, "name": f"{e['line']} {e['title']}的 FONT1", "with_set": e["set"],
+                "evidence": ev(sha_f, kept_font),
+                "note": (f"scripts/m9_v20_font.py 按版本线 {e['layout']} 做出，规则与 XLAB 20 的字库相同：{len(e['chars'])} 个新码位是这条线的标志文字"
+                         f"（l10n/v20_pieces_{e['layout']}.json），另有这条线的说明文字（l10n/v20_desc_{e['layout']}.json）。"
+                         + (f"版本线 {name} 的说明里把版本标注 {e['relabel'][0]} 换成 {e['relabel'][1]}，别的相同。" if e.get("relabel") else ""))})
+        else:
+            assert e.get("plain"), name
         e["luts_entry"] = {
             "path": "LUTS/PROCESS/LUTS", "base": "promax_v1.3", "sha256": sha_l, "with_set": e["set"],
-            "name": f"XLAB 20 {e['title']}的色彩数据：四款胶片风格（" + "、".join(l["label"] for l in e["looks"]) + "）",
+            "name": f"{e['line']} {e['title']}的色彩数据：四款胶片风格（" + "、".join(l["label"] for l in e["looks"]) + "）",
             "evidence": ev(sha_l, {x["sha256"]: x for x in pol.get("luts_variants", [])}),
             "note": ("scripts/m9_v20_looks.py 按版本线 " + name + " 做出，写法和规则与 XLAB 20 的色彩数据相同：四款写在风格值 1、5、3、4 的位置，"
                      "800T（值 2）一个字节不变。数据来自 " + "；".join(
@@ -417,7 +425,7 @@ def main() -> int:
     lsha = g.sha256(luts20)
     kept_luts = {x["sha256"]: x for x in pol.get("luts_variants", [])}
     ev_l = Path(sys.argv[7]).read_text(encoding="utf-8").strip() if len(sys.argv) > 7 and sys.argv[7] else EV_LUTS20
-    pol["luts_variants"] = [{
+    pol["luts_variants"] = [x for x in pol.get("luts_variants", []) if x.get("base") != "promax_v1.3"] + [{   # other bases' stay
         "path": "LUTS/PROCESS/LUTS", "base": "promax_v1.3", "sha256": lsha, "name": LUTS20, "with_set": V20,
         "evidence": ev_l if (len(sys.argv) > 7 and sys.argv[7]) or lsha not in kept_luts else kept_luts[lsha]["evidence"],
         "note": ("scripts/m9_v20_looks.py 在 Pro Max v1.3 的色彩数据文件上做出，文件大小不变。上游一款胶片风格只是数据：两张影调表、"
@@ -434,7 +442,7 @@ def main() -> int:
     old_txt = "XLAB 不改色彩数据，所以只放行 v1.3 本身和由它派生的包。"
     if old_txt in note:
         pol["component_max_size_note"] = note.replace(old_txt, "XLAB 19 及以前不改色彩数据；XLAB 20 只改四款胶片风格的位置，文件大小不变。所以只放行 v1.3 本身和由它派生的包。")
-    pol["gui_ram"] = GUI_RAM
+    pol["gui_ram"] = dict(GUI_RAM, room=dict(pol.get("gui_ram", {}).get("room", {}), **GUI_RAM["room"]))     # other bases' room stays
     room = GUI_RAM["room"]["promax_v1.3"]
     fixed = sum((len(base.leaf(x)) + 31) & ~31 for x in ("GUI/FONT1", "GUI/FONT2"))
     pol["trans_max_size"] = (room - fixed) & ~31
@@ -443,7 +451,7 @@ def main() -> int:
                                   f"剩下 {room - fixed}。2026-12-23 之前这里写的是 160000，没有算颗粒效果占用的内存末尾，是错的"
                                   "（XLAB 12–19 都没有超过真正的上限）。")
     pol["bases"] = [b for b in pol["bases"] if b["id"] != "promax_v1.3"] + [info]
-    pol["updated"] = "2026-12-24"
+    pol["updated"] = "2026-12-25"
     Path(g.POLICY_PATH).write_text(json.dumps(pol, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     for x in sets:
         print(x["name"], [(p["addr"], len(p["new"]) // 2) for p in x["patches"]])

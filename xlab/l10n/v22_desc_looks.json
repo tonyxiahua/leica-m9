@@ -1,0 +1,115 @@
+{
+ "_about": "XLAB 22: the second description line (what the picture looks like) of the ten colour looks, by look and language, written to the colours of film_looks/lab.json as measured in film_looks/vision3_preview/measure_looks.json. An edition of l10n/v22_editions.json with \"second_lines\" takes these in place of the second lines of its l10n/v20_desc*.json (scripts/m9_v20_edition.py); the first line, 800T, black and white and sepia stay. zh_s: the user's wording, 2026-12-27 (through the main session: \"按这稿定\"); the other eight languages say the same within the place's 204 px and the font's characters (Traditional Chinese and Japanese lack several: 濃 藍 黃 膚 葉, 軟 緑), so where three things do not fit the third is left out. A superlative is used only where the look is the highest or lowest of the ten in the measurement.",
+ "looks": {
+  "PORTRA160": {
+   "en": "Soft, pale, warm lights",
+   "de": "Zart, blass, Lichter warm",
+   "fr": "Doux, pâle, clairs chauds",
+   "it": "Dolce, tenue, luci calde",
+   "es": "Suave, pálido, luz cálida",
+   "jp": "柔らかく淡い 明部は暖色",
+   "zh": "柔和 色彩清淡 亮部偏暖",
+   "zh_s": "柔和 色彩清淡 亮部偏暖",
+   "ru": "Мягкий, бледный цвет"
+  },
+  "PORTRA400": {
+   "en": "Soft, warm, rich skin",
+   "de": "Weich, warm, Haut satt",
+   "fr": "Doux, chaud, peau vive",
+   "it": "Morbido, caldo, pelle viva",
+   "es": "Suave, cálido, piel viva",
+   "jp": "柔らかく暖色 肌色が強い",
+   "zh": "柔和偏暖 人像色彩飽滿",
+   "zh_s": "柔和偏暖 肤色浓 蓝色淡",
+   "ru": "Мягкий, кожа ярче"
+  },
+  "EKTAR": {
+   "en": "Hard, rich, cool darks",
+   "de": "Hart, satt, Tiefen kühl",
+   "fr": "Dur, vif, ombres froides",
+   "it": "Duro, vivo, ombre fredde",
+   "es": "Duro, vivo, sombra fría",
+   "jp": "硬調 色は強く 影は寒色",
+   "zh": "反差大 色彩飽滿 暗部冷",
+   "zh_s": "反差大 色彩浓 暗部偏冷",
+   "ru": "Жёстче, тени холодные"
+  },
+  "GOLD200": {
+   "en": "Warm, rich red to yellow",
+   "de": "Warm, Rot bis Gelb satt",
+   "fr": "Chaud, rouge-jaune vifs",
+   "it": "Caldo, rosso-giallo vivi",
+   "es": "Cálido, rojo-amarillo vivo",
+   "jp": "暖色 赤橙黄がとても強い",
+   "zh": "偏暖 紅橙很飽滿 天空淡",
+   "zh_s": "偏暖 红橙黄很浓 蓝色淡",
+   "ru": "Тёплый, красно-жёлтый"
+  },
+  "C200": {
+   "en": "Bright, rich orange, green",
+   "de": "Hell, Orange, Laub satt",
+   "fr": "Clair, orange et vert vifs",
+   "it": "Chiaro, giallo e foglie vivi",
+   "es": "Claro, naranja y verde",
+   "jp": "明るめ 橙黄と草木が強い",
+   "zh": "畫面偏亮 橙色和草木飽滿",
+   "zh_s": "画面偏亮 橙黄和绿叶浓",
+   "ru": "Светлый, зелень ярче"
+  },
+  "400H": {
+   "en": "Softest, brightest, pale",
+   "de": "Weichster, hellster, blass",
+   "fr": "Le plus doux, le plus clair",
+   "it": "Il più morbido e chiaro",
+   "es": "El más suave y claro",
+   "jp": "最も柔らかく最も明るい",
+   "zh": "反差最低 最亮 色彩清淡",
+   "zh_s": "反差最低 最亮 色彩清淡",
+   "ru": "Мягче и светлее всех"
+  },
+  "XTRA400": {
+   "en": "High contrast, very rich",
+   "de": "Kontrastreich, sehr satt",
+   "fr": "Contrasté, tons très vifs",
+   "it": "Contrastato, molto vivo",
+   "es": "Contrastado, muy vivo",
+   "jp": "硬調 色はとても強い",
+   "zh": "反差大 色彩很飽滿",
+   "zh_s": "反差大 色彩很浓",
+   "ru": "Жёсткий, очень яркий"
+  },
+  "VELVIA": {
+   "en": "Hardest, richest RGB",
+   "de": "Härtester, sattestes RGB",
+   "fr": "Le plus dur, RVB max.",
+   "it": "Il più duro, RGB più vivi",
+   "es": "El más duro, RGB máx.",
+   "jp": "最も硬調 三原色が最強",
+   "zh": "反差最大 紅綠天空最飽滿",
+   "zh_s": "反差最大 红蓝绿最浓",
+   "ru": "Самый контрастный"
+  },
+  "5207": {
+   "en": "Cool darks, warm lights",
+   "de": "Tiefen kühl, Lichter warm",
+   "fr": "Sombre froid, clair chaud",
+   "it": "Ombre fredde, luci calde",
+   "es": "Sombra fría, luz cálida",
+   "jp": "影は寒色 明部は暖色",
+   "zh": "暗部冷 亮部暖 橙色飽滿",
+   "zh_s": "暗部冷 亮部暖 橙黄浓",
+   "ru": "Холодные тени"
+  },
+  "5219": {
+   "en": "Strongest cool-warm split",
+   "de": "Kalt-warm am stärksten",
+   "fr": "Froid-chaud maximal",
+   "it": "Freddo-caldo al massimo",
+   "es": "Frío-cálido más marcado",
+   "jp": "影と明部の寒暖差が最大",
+   "zh": "暗冷亮暖最明顯 綠色淡",
+   "zh_s": "暗冷亮暖最明显 绿色淡",
+   "ru": "Самые холодные тени"
+  }
+ }
+}

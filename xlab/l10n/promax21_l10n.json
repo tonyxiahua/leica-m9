@@ -1,0 +1,10 @@
+{
+ "_from": "promax20_l10n.json",
+ "_edition": "mix21",
+ "_about_version": "21",
+ "_bf547_text": {
+  "0xe9bc4": {
+   "new": "XLAB 21"
+  }
+ }
+}

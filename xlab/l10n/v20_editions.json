@@ -859,5 +859,43 @@
     ]
    }
   }
+ },
+ "kodak21": {
+  "of": "kodak",
+  "data": "lab.json",
+  "line": "XLAB 21",
+  "title": "柯达版",
+  "version": "XLAB21K",
+  "about_version": "21",
+  "text": "promax21_kodak_l10n.json",
+  "set": "XLAB 21 柯达版：Portra 160、Portra 400、Ektar 100、Gold 200，按冲扫店的调子（对比、黑位、暗部和亮部的色调），颜色收在 JPG 存得下的范围内（800T 不变）",
+  "relabel": [
+   "20K:",
+   "21K:"
+  ]
+ },
+ "fuji21": {
+  "of": "fuji",
+  "data": "lab.json",
+  "line": "XLAB 21",
+  "title": "富士版",
+  "version": "XLAB21F",
+  "about_version": "21",
+  "text": "promax21_fuji_l10n.json",
+  "set": "XLAB 21 富士版：C200、Pro 400H、X-TRA 400、Velvia 100，按冲扫店的调子（对比、黑位、暗部和亮部的色调），颜色收在 JPG 存得下的范围内（800T 不变）",
+  "relabel": [
+   "20F:",
+   "21F:"
+  ]
+ },
+ "mix21": {
+  "of": "",
+  "data": "lab.json",
+  "line": "XLAB 21",
+  "title": "混合款",
+  "version": "XLAB 21",
+  "about_version": "21",
+  "text": "promax21_l10n.json",
+  "set": "XLAB 21 混合款：5207、5219、Pro 400H、X-TRA 400，按冲扫店的调子（对比、黑位、暗部和亮部的色调），颜色收在 JPG 存得下的范围内（800T 不变）"
  }
 }

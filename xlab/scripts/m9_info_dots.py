@@ -15,6 +15,8 @@ remaining shots and the lens small (21 px). The dots of ISO and of the small dig
                   the "M" in front of a manual shutter speed is left out, the indicator stands for it
     variant "4a"  as "4", and auto ISO reads "Auto" in dot letters in every language (as "Bulb"
                   does; "4" shows the camera language's word for it in the font)
+    variant "4c"  as "4m" without the lens: row 3 is three cells (lens | white balance | exposure
+                  compensation), which scripts/m9_v22_cells.py draws; here only its two dividers
 
 Battery and shots, as Pro Max's page had them: label, "100 %" / the count with the digits in dots,
 then ten cells (charge) / a row of ticks (free part of the card). A red cursor ends the lit part
@@ -112,17 +114,20 @@ LAYOUT = {
     "4": {"shut": Y0, "iso": 82, "lens": 134, "small": 170, "p_shut": 4},
     "4a": {"shut": Y0, "iso": 82, "lens": 134, "small": 170, "p_shut": 4},
     "4m": {"shut": Y0, "iso": 82, "lens": 134, "small": 170, "p_shut": 4},
+    "4c": {"shut": Y0, "iso": 82, "lens": 134, "small": 170, "p_shut": 4},
 }
 SMALL_VAL, SMALL_BAR = 25, 51               # dots / bar below the top of the battery | shots row
+CELL_X = (142, 224)                         # variant "4c": the dividers of row 3
 
 
 def code1(variant: str, test: dict | None, lab: dict) -> A:
     a = A(START)
     C, L = COL, LAYOUT[variant]
-    four = variant in ("4", "4a", "4m")
+    cells = variant == "4c"
+    four = variant in ("4", "4a", "4m", "4c")
     marks = bool(four and test and test.get("meter") is not None)     # the exposure indicator: test builds only
-    auto = variant in ("4a", "4m")
-    meter = variant == "4m" and not marks
+    auto = variant in ("4a", "4m", "4c")
+    meter = variant in ("4m", "4c") and not marks
     ys, yi, yb, P_SHUT = L["shut"], L["iso"], L["small"], L["p_shut"]
     yl = L["lens"] if four else yi
     bar_y = yb + SMALL_BAR
@@ -365,21 +370,22 @@ def code1(variant: str, test: dict | None, lab: dict) -> A:
         a.li("R4", C["white"]); dmix(TX1, yi + 25, FONT2, P_ISO)
 
     # ---- lens text through tr(): digits in small dots when it fits, else in the font in its cell
-    a.la("R0", "t_lens") if test else child("R0", LENS)
-    a.call(TR)
-    a.mov("R1", "R0"); buf(); a.li("R2", 47); a.call("sapp")
-    if four:
-        valr(yl + 8, 190, P_SMALL)
-        a.cmp("R0", "==", 0); a.if_cc("l_done", neg=True)
-    else:
-        ly = yi + 25 + 13 * P_ISO - SMALL_H                               # bottom level with the ISO digits
-        a.li("R4", C["bg"]); dmix(TX2, ly, FONT2, P_SMALL)               # drawn in the page colour: its width
-        a.li("R1", RIGHT); a.cmp("R0", "<=", "R1"); a.if_cc("l_box", neg=True)
-        a.li("R4", C["white"]); dmix(TX2, ly, FONT2, P_SMALL)
-        a.jump_s("l_done")
-        a.label("l_box")
-    a.li("R4", C["white"]); buf(); a.la("R1", "r_lens"); a.li("R2", FONT2 if four else FONT1); a.call("tbox")
-    a.label("l_done")
+    if not cells:
+        a.la("R0", "t_lens") if test else child("R0", LENS)
+        a.call(TR)
+        a.mov("R1", "R0"); buf(); a.li("R2", 47); a.call("sapp")
+        if four:
+            valr(yl + 8, 190, P_SMALL)
+            a.cmp("R0", "==", 0); a.if_cc("l_done", neg=True)
+        else:
+            ly = yi + 25 + 13 * P_ISO - SMALL_H                               # bottom level with the ISO digits
+            a.li("R4", C["bg"]); dmix(TX2, ly, FONT2, P_SMALL)               # drawn in the page colour: its width
+            a.li("R1", RIGHT); a.cmp("R0", "<=", "R1"); a.if_cc("l_box", neg=True)
+            a.li("R4", C["white"]); dmix(TX2, ly, FONT2, P_SMALL)
+            a.jump_s("l_done")
+            a.label("l_box")
+        a.li("R4", C["white"]); buf(); a.la("R1", "r_lens"); a.li("R2", FONT2 if four else FONT1); a.call("tbox")
+        a.label("l_done")
 
     # ---- battery "75 %": small dots; ten cells, charge / 10 of them lit; red below 20 %
     a.li("R7", test["batt"]) if test else a.ld32("R7", "P5", BATT)
@@ -438,6 +444,8 @@ def code1(variant: str, test: dict | None, lab: dict) -> A:
     hl = (Y0, yi, yl, yb, YB) if four else (Y0, yi, yb, YB)
     lines = [(X0, y, X1 - X0 + 1, 1) for y in hl] + [(X0, Y0, 1, YB - Y0 + 1), (X1, Y0, 1, YB - Y0 + 1),
                                                      (XM, yb if four else yi, 1, YB - (yb if four else yi))]
+    if cells:
+        lines += [(x, yl, 1, yb - yl) for x in CELL_X]
     a.li("R4", C["line"]); a.la("P4", "lines"); a.li("R7", len(lines))
     a.label("gl")
     a.ldw("R0", "P4", 0); a.ldw("R1", "P4", 2); a.ldw("R2", "P4", 4); a.ldw("R3", "P4", 6)
@@ -446,8 +454,9 @@ def code1(variant: str, test: dict | None, lab: dict) -> A:
     # labels: the keys through tr(), small and grey
     labels = [(K_BATT, TX1, yb + LAB_DY), (K_SHOTS, TX2, yb + LAB_DY)]
     if four:                                  # ISO, lens: on the baseline of the values
-        labels += [(K_SHUTTER, TX1, ys + LAB_DY), (lab.get("s_iso", 0), TX1, yi + 6 + 13 * P_ISO - BASE1),
-                   (K_LENS, TX1, yl + 8 + SMALL_H - BASE1)]
+        labels += [(K_SHUTTER, TX1, ys + LAB_DY), (lab.get("s_iso", 0), TX1, yi + 6 + 13 * P_ISO - BASE1)]
+        if not cells:
+            labels += [(K_LENS, TX1, yl + 8 + SMALL_H - BASE1)]
     else:
         labels += [(K_SHUTTER, TX1, ys + LAB_DY), (lab.get("s_iso", 0), TX1, yi + LAB_DY), (K_LENS, TX2, yi + LAB_DY)]
     a.li("R4", C["grey"]); a.la("P4", "labels"); a.li("R7", len(labels))
@@ -540,7 +549,7 @@ def patches(img: bytes, variant: str = "4", test: dict | None = None) -> list[di
            "used": len(body), "verified": G.verify(a), "helpers": a.labels["h_end"] - START,
            "what": f"INFO page, dot design {variant}: helpers {a.labels['h_end'] - START} bytes in front of the entry, "
                    f"routine and data {len(body) - (DRAW - START)} bytes, rest NOP"}]
-    if variant == "4m":                       # the code the routine calls, and the page's event method
+    if variant in ("4m", "4c"):               # the code the routine calls, and the page's event method
         ps += M.patches(img)
     return ps
 

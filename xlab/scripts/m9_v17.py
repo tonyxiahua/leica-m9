@@ -105,7 +105,8 @@ DIGITS = {"0": "01110 10001 10011 10101 11001 10001 01110", "1": "010 110 010 01
           "2": "01110 10001 00001 00010 00100 01000 11111", "3": "11110 00001 00001 01110 00001 00001 11110",
           "4": "00010 00110 01010 10010 11111 00010 00010", "5": "11111 10000 11110 00001 00001 10001 01110",
           "6": "01110 10000 10000 11110 10001 10001 01110", "7": "11111 00001 00010 00100 01000 01000 01000",
-          "8": "01110 10001 10001 01110 10001 10001 01110", "9": "01110 10001 10001 01111 00001 00001 01110"}
+          "8": "01110 10001 10001 01110 10001 10001 01110", "9": "01110 10001 10001 01111 00001 00001 01110",
+          ".": "0 0 0 0 0 0 1"}                             # XLAB 2.2.0 ("2.2"): one dot on the bottom line, a column clear on each side
 
 # ---- white balance
 WB_ID, K_ID, WB_KELVIN, WB_NEW = 0x4002, 0x4003, 9, 10
@@ -117,6 +118,10 @@ WB_ROOM = 12 * 20                                         # the list's room: ele
 WB_REFS = [0xD248C, 0xD50A8, 0xE8578, 0x102DE0]           # every pointer to the list outside RB
 IB_ICON = 0x8722A                                         # Pro Max: wb_icon(R0 x, R1 y, R2 value), colour R4
 ICON_STR = 0x00AB80E5                                     # its first icon as a UTF-8 character; + value << 16
+INFO_CELLS = False                                        # XLAB 22 with m9_v22_cells: the white balance has a cell of its own in row 3 (no icon here),
+#                                                           and while the DELETE cursor is on the page the film look shows when it is off, too
+PN_FLAG, TR = 0xC3324, 0x50DCC                            # Pro Max v1.4: the word "the DELETE panel is open"; tr()
+LAST_LABELS: dict = {}                                    # the labels of the last patches() (m9_v22_cells hooks the end of info_ext)
 
 # ---- INFO page
 LOOK_ID, GRAIN_ID, LOOK_TAB = 0x10F8, 0x10F9, 0x6D318
@@ -160,8 +165,16 @@ def check(img: bytes) -> dict:
     _at(img, RA_TEST, "02e1f710" "42e10000" "1108" "0318", "popup draw of the INFO layout row: its test")
     assert img[RA_TEST + 12 - B:RA_TEST + 14 - B] == bytes.fromhex("fbe2"), "popup draw: JUMP.L to the next one"
     _at(img, RE_TEST, "01e1f710" "41e10000" "0808" "0318" "00e2ab00", "key handler of the INFO layout page: its test")
+    # Pro Max v1.4 has that row again, in what its "Quick controls" page is filled from (mt.ROWS14). That page is its
+    # mode 3, which m9_menu_tabs leaves no way into: SET on the row 0x10e0 comes from mode 1 and so opens mode 4, and
+    # the way back from mode 4 is tab_back. Both are looked at here.
+    layout_ok = []
+    if mt.V14:
+        layout_ok = [mt.ROWS14 + 4]
+        _at(img, mt.OPEN14_TEST, "480c", "m9_menu_tabs on v1.4: SET on the row 0x10e0 opens its page from mode 1")
+        assert mt._refs(img, mt.BACK14, mt.BACK14 + 2) == [], "m9_menu_tabs on v1.4: the way back to mode 3 is still there"
     for o in range(0, len(img) - 3, 2):
-        assert struct.unpack_from("<I", img, o)[0] != ID_LAYOUT, f"{B + o:#x}: a table entry with the id {ID_LAYOUT:#x}"
+        assert struct.unpack_from("<I", img, o)[0] != ID_LAYOUT or B + o in layout_ok, f"{B + o:#x}: a table entry with the id {ID_LAYOUT:#x}"
     assert mt._refs(img, RA, RA_END) == [], "room RA is referred to"
     re_refs = mt._refs(img, RE, RE_END)
     # 0xd1588 loads the constant 0x314d5055 ("UPM1"); its low half pairs up with another "R0.H = 0xd" by chance
@@ -187,12 +200,13 @@ def check(img: bytes) -> dict:
     assert all(e[3] == 0x100 for e in wb[:WB_N]) and wb[WB_KELVIN][4] == K_SUB and all(e[4] == 0 for e in wb[:WB_KELVIN])
     assert mt._cstr(img, wb[4][0]) == "Daylight" and mt._cstr(img, wb[9][0]) == "Kelvin setting"
     refs = sorted(a for a, _t in mt._refs(img, WB_TAB, WB_TAB + 4))
-    assert refs == sorted(WB_REFS + [0x4241C]), f"the white balance list is referred to from {[hex(r) for r in refs]}"
+    in_rb = [] if mt.V14 else [0x4241C]                   # a pointer in RB's text table; v1.4's sixth picture row took its place
+    assert refs == sorted(WB_REFS + in_rb), f"the white balance list is referred to from {[hex(r) for r in refs]}"
     assert mt._refs(img, WB_TAB + 4, RW_END) == [], "a part of the stock white balance list is referred to"
     for o in range(len(img) - 3):
         v = struct.unpack_from("<I", img, o)[0]
         assert not WB_TAB < v < RW_END, f"{B + o:#x}: a word that points into the stock white balance list"
-        assert v != WB_TAB or B + o in WB_REFS + [0x4241C], f"{B + o:#x}: one more pointer to the stock white balance list"
+        assert v != WB_TAB or B + o in WB_REFS + in_rb, f"{B + o:#x}: one more pointer to the stock white balance list"
     kel = _opts(img, K_TAB, K_N)
     assert [e[1] for e in kel[:K_N]] == list(range(K_N)) and kel[K_N][0] == 0
     k_idx = next(i for i, e in enumerate(kel[:K_N]) if mt._cstr(img, e[0]) == K_PRESET)
@@ -210,7 +224,7 @@ def check(img: bytes) -> dict:
 
 def digits(version: str) -> bytes:
     """the version number as dots: u16 columns, then seven rows of 16 bits, the leftmost column in bit 0"""
-    assert version.isdigit() and 1 <= len(version) <= 2
+    assert (version.isdigit() and 1 <= len(version) <= 2) or (len(version) == 3 and version[1] == "." and (version[0] + version[2]).isdigit()), version
     rows, cols = [0] * 7, 0
     for k, ch in enumerate(version):
         g = DIGITS[ch].split()
@@ -336,7 +350,7 @@ def code_main(a, lay: dict) -> None:
     a.label("title_ext")
     a.link(0xC)
     a.call(k["tab_bars"])
-    a.li32("P0", mt.FM_MODE); a.ld32("R0", "P0", 0); a.add7("R0", -1)
+    a.li32("P0", mt.PAGE_W); a.ld32("R0", "P0", 0); a.add7("R0", -1)
     a.li("R1", mt.NT - 1); a.cmp("R0", "<=u", "R1"); a.if_cc("te_x", neg=True); a.mov("P1", "R0")
     a.li32("P0", pos["icon_tab"]); a.idx("P0", "P0", "P1"); a.ld32("P0", "P0", 0)
     a.li32("P1", pos["pal"]); a.li("R0", ICON_X); a.li("R1", ICON_Y); a.li("R2", 16); a.li("R3", 16); a.call("blit")
@@ -357,23 +371,33 @@ def code_main(a, lay: dict) -> None:
     # ---------------------------------------------------------------- INFO page, at the end of its draw (frame still up)
     a.label("info_ext")
     a.li("R6", INFO_X)
-    a.li16("R0", WB_ID); a.call("getv"); a.mov("R7", "R0")
-    a.li("R0", WB_KELVIN); a.cmp("R7", "<=u", "R0"); a.if_cc("ie_film", neg=True)
-    a.mov("R0", "R7"); a.shl("R0", 16); a.li32("R1", ICON_STR); a.add("R0", "R0", "R1"); a.st32("FP", -0x30, "R0")
-    a.mov("R0", "FP"); a.add7("R0", -0x30); a.mov("R1", "R6"); a.li16("R2", INFO_Y_TXT); a.li("R3", FONT1); a.li32("R4", WHITE); a.call(TEXT)
-    a.add7("R6", INFO_ICON_ADV)
-    a.li("R0", WB_KELVIN); a.cmp("R7", "==", "R0"); a.if_cc("ie_film", neg=True)
-    a.li16("R0", K_ID); a.call("getv"); a.li("R1", K_N - 1); a.cmp("R0", "<=u", "R1"); a.if_cc("ie_film", neg=True)
-    a.li("R1", 20); a.mul("R0", "R1"); a.li32("R1", K_TAB); a.add("R0", "R0", "R1"); a.mov("P0", "R0"); a.ld32("P0", "P0", 0)
-    a.mov("R5", "FP"); a.add7("R5", -0x30); a.call("ie_num"); a.call("ie_text")
+    if not INFO_CELLS:
+        a.li16("R0", WB_ID); a.call("getv"); a.mov("R7", "R0")
+        a.li("R0", WB_KELVIN); a.cmp("R7", "<=u", "R0"); a.if_cc("ie_film", neg=True)
+        a.mov("R0", "R7"); a.shl("R0", 16); a.li32("R1", ICON_STR); a.add("R0", "R0", "R1"); a.st32("FP", -0x30, "R0")
+        a.mov("R0", "FP"); a.add7("R0", -0x30); a.mov("R1", "R6"); a.li16("R2", INFO_Y_TXT); a.li("R3", FONT1); a.li32("R4", WHITE); a.call(TEXT)
+        a.add7("R6", INFO_ICON_ADV)
+        a.li("R0", WB_KELVIN); a.cmp("R7", "==", "R0"); a.if_cc("ie_film", neg=True)
+        a.li16("R0", K_ID); a.call("getv"); a.li("R1", K_N - 1); a.cmp("R0", "<=u", "R1"); a.if_cc("ie_film", neg=True)
+        a.li("R1", 20); a.mul("R0", "R1"); a.li32("R1", K_TAB); a.add("R0", "R0", "R1"); a.mov("P0", "R0"); a.ld32("P0", "P0", 0)
+        a.mov("R5", "FP"); a.add7("R5", -0x30); a.call("ie_num"); a.call("ie_text")
     a.label("ie_film")
-    a.li16("R0", LOOK_ID); a.call("getv"); a.cmp("R0", "==", 0); a.if_cc("ie_grain")
+    a.li16("R0", LOOK_ID); a.call("getv")
+    if INFO_CELLS:                           # off: shown only while the cursor is on the page
+        a.cmp("R0", "==", 0); a.if_cc("ie_on", neg=True)
+        a.li32("P0", PN_FLAG); a.ld32("R1", "P0", 0); a.cmp("R1", "==", 0); a.if_cc("ie_grain")
+        a.label("ie_on")
+    else:
+        a.cmp("R0", "==", 0); a.if_cc("ie_grain")
     a.mov("R5", "R0"); a.li32("P4", LOOK_TAB)
     a.label("ie_fl")
     a.ld32("R0", "P4", 0); a.cmp("R0", "==", 0); a.if_cc("ie_grain")
     a.ld32("R1", "P4", 4); a.cmp("R1", "==", "R5"); a.if_cc("ie_ff"); a.add7("P4", 20); a.jump_s("ie_fl")
     a.label("ie_ff")
-    a.la("P0", "i_film"); a.call("ie_icon"); a.ld32("R5", "P4", 0); a.call("ie_text")
+    a.la("P0", "i_film"); a.call("ie_icon"); a.ld32("R5", "P4", 0)
+    if INFO_CELLS:                           # "Off" is a word of the camera's language
+        a.mov("R0", "R5"); a.call(TR); a.mov("R5", "R0")
+    a.call("ie_text")
     a.label("ie_grain")
     a.li16("R0", GRAIN_ID); a.call("getv"); a.cmp("R0", "==", 0); a.if_cc("ie_end")
     a.li("R1", 3); a.cmp("R0", "<=u", "R1"); a.if_cc("ie_end", neg=True)
@@ -501,6 +525,7 @@ def patches(img: bytes, version: str, wb_order=None, qr=None) -> list[dict]:
     """[{addr, old, new, what}] against XLAB 16's main program."""
     lay, regs = assemble(img, version, wb_order, qr)
     k, pos, L = lay["k"], lay["pos"], lay["labels"]
+    LAST_LABELS.clear(); LAST_LABELS.update(L)
     out = []
 
     def put(addr, new, what):

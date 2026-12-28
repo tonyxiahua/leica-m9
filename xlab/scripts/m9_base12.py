@@ -33,6 +33,16 @@ title strings are the same, and check() passes on it (static reading of its mods
 2026-12-20). One thing moved: its step 49 put new code into 0x4a8b0..0x4a9aa and calls it from 0x368dc and
 0xc9bb2, so the second part of the exposure indicator cannot stay there. It goes into the scheme-24 room
 behind the first part (0x27804..0x279e2, 478 bytes for its 326). configure("v1.3") sets that up.
+
+Pro Max v1.4 (M9-2_014.UPD, its steps 88-141; XLAB 22 on) keeps the scheme-24 room, the custom-INFO draw, key
+and hide routines, the card routine and the title strings byte for byte (2026-12-26, read from the release).
+What changed: the INFO page's three method slots now hold the routines of its DELETE quick panel (step 92:
+pn_draw 0xc20ec, pn_key 0x9fa62, pn_hide 0x36988). The panel lives on the INFO page object; when it is not
+open, those routines leave for the custom-INFO routines with a JUMP.L: one for draw (0xc20fc), three for key
+(0x8dc0a, 0x9faa2, 0xcae34), two for hide (0x36998, 0x369b6). XLAB 22 keeps the panel, so it leaves the slots
+alone and points those six jumps at what XLAB put into the slots on v1.3: its own draw 0x2a336, the stock key
+handler 0x4f028 and the stock hide 0x4f060. After that nothing reaches 0xcc9f0, 0xcabac or 0xcca66, as on
+v1.3. configure("v1.4") is configure("v1.3") plus that; check(img, "v1.4") is the check for it.
 """
 from __future__ import annotations
 
@@ -46,7 +56,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 B = 0x20000
 BASE_ID = "promax_v1.2"
-BASE_IDS = {"v1.2": "promax_v1.2", "v1.3": "promax_v1.3"}
+BASE_IDS = {"v1.2": "promax_v1.2", "v1.3": "promax_v1.3", "v1.4": "promax_v1.4"}
 R2_V13_SHA = "d55fa156"                        # v1.3 bytes at 0x27804..0x279e2 (the scheme-24 routine's tail)
 OLD_INFO, OLD_INFO_END = 0x27606, 0x279E2      # scheme-24 INFO draw; 0x279e2 starts another function (live)
 OLD_INFO_SHA = "c66978e0"                      # first 8 digits of the SHA-256 of those bytes in v1.2
@@ -55,6 +65,17 @@ INFO_SLOTS = [(0xFCD08, 0xCC9F0, 0x2A336, "draw"), (0xFCD0C, 0xCABAC, 0x4F028, "
 IC_DRAW, IC_DRAW_END = 0xCC9F0, 0xCCA66        # Pro Max's INFO draw (custom cards)
 CARD = 0xD4D30                                 # its card routine, called from IC_DRAW only
 DEAD_CALLERS = {0xCC9F8: 0x2A336, 0xD4EA4: 0x2A192, 0xD4EA8: 0x2A0D8}   # calls into 0x2a00c..0x2a986, unreachable
+# Pro Max v1.4: the slots hold the DELETE panel's routines; these JUMP.L leave them for the custom-INFO routines
+PANEL_SLOTS = [(0xFCD08, 0xC20EC, "draw"), (0xFCD0C, 0x9FA62, "key"), (0xFCD20, 0x36988, "hide")]
+INFO_JUMPS = [(0xC20FC, 0xCC9F0, 0x2A336, "draw"), (0x8DC0A, 0xCABAC, 0x4F028, "key"), (0x9FAA2, 0xCABAC, 0x4F028, "key"),
+              (0xCAE34, 0xCABAC, 0x4F028, "key"), (0x36998, 0xCCA66, 0x4F060, "hide"), (0x369B6, 0xCCA66, 0x4F060, "hide")]
+VIA_PANEL = False                              # configure("v1.4"): "INFO off" is INFO_JUMPS, not INFO_SLOTS
+
+
+def jump_l(pc: int, target: int) -> bytes:
+    off = (target - pc) // 2
+    assert (target - pc) % 2 == 0 and -(1 << 23) <= off < (1 << 23)
+    return struct.pack("<HH", 0xE200 | (off >> 16) & 0xFF, off & 0xFFFF)
 
 
 def pcrel_refs(img: bytes, lo: int, hi: int) -> list:
@@ -95,10 +116,17 @@ def imm_refs(img: bytes, lo: int, hi: int) -> list:
     return out
 
 
-def check(img: bytes) -> None:
-    """What XLAB relies on in the v1.2 main program (before any XLAB patch)."""
-    for slot, now, _orig, what in INFO_SLOTS:
-        assert struct.unpack_from("<I", img, slot - B)[0] == now, f"INFO {what} slot {slot:#x} is not Pro Max v1.2's"
+def check(img: bytes, base: str = "v1.2") -> None:
+    """What XLAB relies on in the v1.2 / v1.3 main program, or with base "v1.4" in that one (before any XLAB patch)."""
+    v14 = base == "v1.4"
+    if v14:
+        for slot, now, what in PANEL_SLOTS:
+            assert struct.unpack_from("<I", img, slot - B)[0] == now, f"INFO {what} slot {slot:#x} is not Pro Max v1.4's"
+        for pc, old, _new, what in INFO_JUMPS:
+            assert img[pc - B:pc - B + 4] == jump_l(pc, old), f"{pc:#x} is not the panel's JUMP.L to the custom-INFO {what} routine"
+    else:
+        for slot, now, _orig, what in INFO_SLOTS:
+            assert struct.unpack_from("<I", img, slot - B)[0] == now, f"INFO {what} slot {slot:#x} is not Pro Max v1.2's"
     o = img[OLD_INFO - B:OLD_INFO_END - B]
     assert hashlib.sha256(o).hexdigest()[:8] == OLD_INFO_SHA, "the scheme-24 routine is not the one of v1.2"
     assert img[OLD_INFO - B:OLD_INFO - B + 6] == bytes.fromhex("e305" "00e81000"), "scheme-24 routine moved"
@@ -109,7 +137,8 @@ def check(img: bytes) -> None:
     # Pro Max's custom-INFO entries: only the method table refers to them; its card routine only from its draw
     for slot, now, _orig, what in INFO_SLOTS:
         refs = pcrel_refs(img, now, now + 2) + word_refs(img, now, now + 2) + imm_refs(img, now, now + 2)
-        assert refs == [(slot, now)], f"{what} {now:#x} is referred to elsewhere: {refs}"
+        want = sorted((pc, old) for pc, old, _n, _w in INFO_JUMPS if old == now) if v14 else [(slot, now)]
+        assert sorted(refs) == want, f"{what} {now:#x} is referred to elsewhere: {refs}"
     calls = pcrel_refs(img, CARD, CARD + 2)
     assert calls and all(IC_DRAW <= pc < IC_DRAW_END for pc, _t in calls), f"card routine called from {calls}"
     assert not word_refs(img, CARD, CARD + 2) and not imm_refs(img, CARD, CARD + 2)
@@ -121,7 +150,12 @@ def check(img: bytes) -> None:
 
 
 def info_off_patches(img: bytes) -> list[dict]:
-    """The INFO page's draw / key / hide slots back to their v1.0 values."""
+    """The INFO page's draw / key / hide slots back to their v1.0 values; on v1.4 (configure) the panel's six jumps
+    to the custom-INFO routines go to those values instead."""
+    if VIA_PANEL:
+        return [{"addr": pc, "old": jump_l(pc, old), "new": jump_l(pc, new),
+                 "what": f"DELETE panel, not open: INFO {what} JUMP.L {old:#x} -> {new:#x} (what XLAB has in the slot on v1.3)"}
+                for pc, old, new, what in INFO_JUMPS]
     return [{"addr": slot, "old": struct.pack("<I", now), "new": struct.pack("<I", orig),
              "what": f"INFO {what} slot: Pro Max custom INFO {now:#x} -> {orig:#x} (as in v1.0)"}
             for slot, now, orig, what in INFO_SLOTS]
@@ -154,8 +188,10 @@ _NAMES = [(4, "R1"), (4, "R1_END"), (4, "R2"), (4, "R2_END"), (4, "R2_STOCK_SHA"
 
 def configure(base: str = "v1.2") -> None:
     """Point the XLAB INFO scripts and the menu script at the v1.2 or v1.3 layout; restore() goes back to v1.0."""
-    global BASE_ID
+    global BASE_ID, VIA_PANEL
     BASE_ID = BASE_IDS[base]
+    VIA_PANEL = base == "v1.4"
+    v14, base = base == "v1.4", "v1.3" if base == "v1.4" else base      # v1.4: the layout of v1.3
     import m9_menu_order as menu
     dots, grid, i18n, iso, meter = mods = _mods()
     if not _saved:
@@ -176,7 +212,11 @@ def configure(base: str = "v1.2") -> None:
         meter.METER_FULL = meter.R2                 # m9_info_dots calls region 2's first routine here
     grid.ISO_FMT = dots.ISO_FMT = CODE_ORG       # iso_fmt is the first label of iso.code()
     dots.EXTERNAL_OK = dict(DEAD_CALLERS)
+    if v14:                                     # the panel's draw enters the page at its first instruction, as the slot did
+        dots.EXTERNAL_OK.update({pc: n for pc, _o, n, w in INFO_JUMPS if w == "draw"})
     menu.use(base)
+    import m9_menu_tabs
+    m9_menu_tabs.use("v1.4" if v14 else base)
 
 
 def restore() -> None:
@@ -186,8 +226,10 @@ def restore() -> None:
         setattr(mods[i], n, v)
     _saved.clear()
     menu.use("v1.0")
-    global BASE_ID
-    BASE_ID = BASE_IDS["v1.2"]
+    import m9_menu_tabs
+    m9_menu_tabs.use("v1.0")
+    global BASE_ID, VIA_PANEL
+    BASE_ID, VIA_PANEL = BASE_IDS["v1.2"], False
 
 
 def layout() -> dict:

@@ -1,0 +1,11 @@
+{
+ "_about": "XLAB 22, edition sepia22 (l10n/v22_editions.json, scripts/m9_v20_edition.py): the texts of promax22_l10n.json; only the Firmware row's text differs.",
+ "_from": "promax22_l10n.json",
+ "_edition": "sepia22",
+ "_about_version": "2.2",
+ "_bf547_text": {
+  "0xe9bc4": {
+   "new": "v2.2.0S"
+  }
+ }
+}

@@ -53,6 +53,31 @@ Room for the new code (REGIONS): fp_key (256 bytes, see above), Pro Max's custom
 custom-INFO draw, which XLAB's "INFO off" patch takes out of the INFO page's method table (m9_base12);
 check() makes sure that every reference into it comes from that draw or from the routine's own detour
 0xa70d8..0xa710c, and apply() refuses an image in which the draw is still in the method table.
+
+Pro Max v1.4 (XLAB 22 on; use("v1.4"), which m9_base12.configure calls). Read from its release, 2026-12-26:
+  * fm_mode has two more values, 3 = its "Quick controls" page and 4 = the setup page of the DELETE panel. Their
+    rows are in a table it allocates (0xba414). uiroot_build_menus calls 0x4cd34, which takes that table for 3 and 4
+    and jumps to fp_init otherwise; 0x35d4c answers "fm_mode, if it is 3 or more" and the list's layout (0x91bcc),
+    draw (0x69c1c, 0xd3fd8) and key (0x6941c -> 0x7de9c -> 0xa95fc) routines go their own way on that answer.
+  * so the page number cannot stay in fm_mode. Here fm_mode is 1 while one of the eight pages is open and 4 while the
+    panel's setup page is; the page number has a word of its own (PAGE_W, with the direction and the row to come
+    back to behind it). Mode 3 is never set: XLAB has no "Quick controls" page, so the rows "C mode" and
+    "Self-timer mode" have no entry (the code behind them stays, switched off) and neither has "INFO layout".
+  * tab_init takes the place of fp_init behind 0x4cd34 (its two JUMP.L) and sets fm_mode to 1.
+  * tab_key passes everything it does not take to 0x6941c, the routine v1.4 has in the slot, and nothing at all
+    while the setup page is open. With that the rows that are only on / off change on SET without a list, as in v1.4.
+  * the row "DELETE panel" (v1.4's main entry "Quick controls", id 0x10e0, with the label of its row of that name)
+    is on the page "Shooting". v1.4 opens its page from mode 0 on SET; the test at 0xa961c becomes "mode 1", and
+    0x71c70 then sets mode 4 (it sets 3 only when it comes from mode 0). MENU or LEFT on the setup page went back to
+    mode 3 (0xc01d4); that jump (0xa7702) goes to tab_back: mode 1 and the row SET was pressed on.
+  * the picture table has a sixth row, "Exposure fix". With it the menu has 38 entries and the main table 38 slots
+    (the terminator is the 39th, and code follows the table). The page "Image quality" therefore gets a table of
+    its own, T2, like the film page: DR optimizer, High ISO NR, High quality JPG, Exposure fix, DNG setup. "DNG
+    setup" is Leica's entry (id 0x1017): none of the three loops over the main table looks for it (m9_menu_order),
+    and in the snapshot profile it is hidden with the others of that page by the rule for rows outside the main
+    table (MASK_REF; its mask is 6 like theirs).
+  * room N1 0xcb55c..0xcb890 (stock code that nothing refers to, in v1.3 and v1.4 alike; check() looks again): T2,
+    tab_state, tab_back, and the three words at its end; 0xcb720..0xcb880 is a data room of m9_v20.
 """
 from __future__ import annotations
 
@@ -97,13 +122,14 @@ NT = len(PAGES)
 FILM_PAGE = 1 + next(i for i, (_t, rows) in enumerate(PAGES) if rows is None)
 DROP = [("Film simulation", 0), ("Image quality", 0), ("INFO layout", 0)]
 NEW_TITLES = [t for t, _r in PAGES if t not in ("Image quality", "Film simulation")]
+OUTSIDE: dict = {}                                # title -> address of the page's own table (v1.4: "Image quality")
 ROWS_MAX = 6                                      # rows a page can show (34 px each from y = 32)
 MAIN_END = MAIN + MAIN_SLOTS * REC
 # Leica's profile loop (0x42f20) hides entries by their mask, but only walks the main table. Pro Max kept the film
 # rows out of the snapshot profile by hiding the row that led to them; here they follow an entry of the main table
 # with the same mask (6) and no special case in that loop.
 MASK_REF_KEY = ("Firmware", 0)
-MASK_REF = MAIN + [k for _t, rows in PAGES if rows for k in rows].index(MASK_REF_KEY) * REC
+MASK_REF = MAIN + [k for t, rows in PAGES if rows and t not in OUTSIDE for k in rows].index(MASK_REF_KEY) * REC
 PROFILE_LOOP, PROFILE_LOOP_END, PROFILE_LOOP_SHA = 0x42F20, 0x42FFE, "f13c1ec1"
 
 # Pro Max v1.3 / stock addresses
@@ -124,6 +150,69 @@ DIMTXT, RED = 0x504A4A00, 0x1306E200              # Pro Max's colours #4a4a50 an
 BAR_W, BAR_H, BAR_PITCH, BAR_Y = 12, 3, 16, 14
 BAR_X = 310 - (NT * BAR_PITCH - (BAR_PITCH - BAR_W))
 TITLE_MAX_PX = BAR_X - 10 - 10                    # the title starts at x = 10
+
+# ---- what differs between the bases; use() sets it
+V14 = False
+KEY_NEXT = OLD_KEY                                # where tab_key passes a key on to (v1.4: the routine in the slot)
+PAGE_W = FM_MODE                                  # the word with the open page; +4 the direction of the last change
+N1, N1_END = 0xCB55C, 0xCB890                     # v1.4: one more room (stock code nothing refers to)
+N1_SHA = "24ed19b7"
+T2, T2_SLOTS = N1, 6                              # v1.4: the table of the page "Image quality", five rows and the end
+STATE14 = N1_END - 16                             # v1.4: page, direction, row to come back to, spare
+N1_CODE_END = 0xCB720                             # v1.4: code up to here; from here to STATE14 a data room of m9_v20
+KEY14, INIT14, INIT14_SITES = 0x6941C, 0x4CD34, (0x4CD4A, 0x4CDA6)
+OPEN14, OPEN14_TEST, BACK14, BACK14_SITE = 0x71C70, 0xA961C, 0xC01D4, 0xA7702
+ROWS14 = 0x8A2EC                                  # v1.4: what its page tables are filled from (0xba414)
+ID_PANEL, T_PANEL = 0x10E0, 0xC9CB4               # the row that opens the panel's setup page; "DELETE panel"
+PANEL_KEY = ("Quick controls", 0)
+PANEL_ROW = True                                  # panel_row(False), with m9_v22_cells: no such row (DELETE does nothing, the functions are
+#                                                   the cells of the INFO page; the setup page keeps its code and has no entry)
+T_HOLD, OFFON = 0xD6804, 0x27E04                  # v1.4's own switch "Hold DELETE" on that page; the list "Off / On" of the on / off rows
+# v1.4: the DELETE panel's items, 16 bytes each (label, setting id, list, kind); the panel's title, the small labels
+# beside it and the setup page's cells all show the label. Two of them are menu rows' labels, whose translations are
+# too long for a cell (82 px) in six languages: those two get labels of their own, the same words with a space behind
+# (shown the same in English, translated on their own; the way "Auto " is done on the INFO page).
+PANEL_TAB, PANEL_TAB_REF, PANEL_N = 0xD2474, 0xCF44C, 15
+PANEL_SHORT = [(8, 0x10F8, "Film look"), (10, 0x10FA, "Date print")]      # (index, setting id, label now)
+MAIN_SHA14, PICT_SHA14, PICT_N14 = "e241d6b5", "6cacba92", 6
+# v1.4's routines this relies on: (start, end, first 8 hex digits of the SHA-256), read 2026-12-26
+CODE14 = [(0x71C70, 0x71CC2, "8ecdc93c", "page opener"), (0x2C818, 0x2C82E, "c3922c91", "SET on the row 0x10e0"),
+          (0x4CD34, 0x4CDAA, "46da4891", "its pages or fp_init"), (0xA95FC, 0xA964C, "d34d8217", "keys by mode"),
+          (0x6941C, 0x694AE, "61d0f7a1", "the routine in the key slot"), (0x35D4C, 0x35D7C, "d18a9f07", "mode 3 or more"),
+          (0xC01D4, 0xC0200, "8ba8ef6e", "back to mode 3"), (0x7DE9C, 0x7DECE, None, "on / off rows")]
+FM_REFS14 = [0x35D68, 0x39DE0, 0x4CD34, 0x4CD9A, 0x71C76, 0xA9602, 0xC01DA, 0xD2024, 0xD2058, 0xD20E8]
+PAGES14 = [(t, {"Image quality": [("DR optimizer", 0), ("High ISO NR", 0), ("High quality JPG", 0), ("Exposure fix", 0),
+                                  ("DNG setup", 0)],
+                "Shooting": [("Self timer", 0), ("Advance", 0), ("Lens detection", 0), ("Save user profile", 0), PANEL_KEY]}.get(t, r))
+           for t, r in PAGES]
+DROP14 = [("Film simulation", 0), ("Image quality", 0)]
+_V13 = {"PAGES": PAGES, "DROP": DROP, "PICT_N": PICT_N, "MAIN_SHA": MAIN_SHA, "PICT_SHA": PICT_SHA, "KEY_NEXT": OLD_KEY,
+        "PAGE_W": FM_MODE, "OUTSIDE": {}, "REGIONS": REGIONS}
+
+
+def panel_row(on: bool) -> None:
+    """Pro Max v1.4: with the row that opens the panel's setup page (as use() leaves it) or without it."""
+    g = globals()
+    g["PANEL_ROW"] = on or not V14
+    if not V14:
+        return
+    pages = PAGES14 if on else [(t, r and [k for k in r if k != PANEL_KEY]) for t, r in PAGES14]
+    g.update(PAGES=pages, DROP=DROP14 + ([] if on else [PANEL_KEY]))
+    g["MASK_REF"] = MAIN + [k for t, rows in pages if rows and t not in OUTSIDE for k in rows].index(MASK_REF_KEY) * REC
+
+
+def use(base: str) -> None:
+    """Pro Max v1.4's menu ("v1.4") or the one of v1.2 / v1.3 (anything else)."""
+    g = globals()
+    v14 = base == "v1.4"
+    g.update(_V13)
+    g["V14"] = v14
+    g["PANEL_ROW"] = True
+    if v14:
+        g.update(PAGES=PAGES14, DROP=DROP14, PICT_N=PICT_N14, MAIN_SHA=MAIN_SHA14, PICT_SHA=PICT_SHA14, KEY_NEXT=KEY14,
+                 PAGE_W=STATE14, OUTSIDE={"Image quality": T2}, REGIONS=_V13["REGIONS"] + [(T2 + T2_SLOTS * REC, N1_CODE_END)])
+    g["MASK_REF"] = MAIN + [k for t, rows in g["PAGES"] if rows and t not in g["OUTSIDE"] for k in rows].index(MASK_REF_KEY) * REC
+    assert len(g["PAGES"]) == NT and 1 + next(i for i, (_t, rows) in enumerate(g["PAGES"]) if rows is None) == FILM_PAGE
 
 
 class XAsm(Asm):
@@ -170,10 +259,13 @@ def ch_key(a):
     # the MENU list's key slot: R0 list, R1 key
     a.label("tab_key")
     a.li32("P0", UIROOT_P); a.ld32("R2", "P0", 0); a.li16("R3", MENU_OFF); a.add("R3", "R3", "R2")
-    a.cmp("R0", "==", "R3"); a.if_far(OLD_KEY, neg=True)
+    a.cmp("R0", "==", "R3"); a.if_far(KEY_NEXT, neg=True)
+    if V14:                                       # the panel's setup page is open: every key is its own
+        a.li32("P0", FM_MODE); a.ld32("R2", "P0", 0); a.cmp("R2", "==", 1); a.if_far(KEY_NEXT, neg=True)
+        a.mov("P1", "R0"); a.ld32("R2", "P1", 0x232C); a.li32("P0", PAGE_W); a.st32("P0", 8, "R2")    # the row, for tab_back
     a.zb("R3", "R1")
     a.li16("R2", ord("l")); a.cmp("R3", "==", "R2"); a.if_cc("tk_go")
-    a.li16("R2", ord("r")); a.cmp("R3", "==", "R2"); a.if_far(OLD_KEY, neg=True)
+    a.li16("R2", ord("r")); a.cmp("R3", "==", "R2"); a.if_far(KEY_NEXT, neg=True)
     a.label("tk_go")
     a.push(6, 5); a.link(0xC)
     a.mov("P5", "R0"); a.mov("R7", "R1"); a.mov("R6", "R3")
@@ -184,13 +276,13 @@ def ch_key(a):
     a.li16("R1", 0x50); a.add("R0", "R0", "R1"); a.call(IS_VISIBLE); a.zb("R0", "R0"); a.cmp("R0", "==", 0); a.if_cc("tk_pass", neg=True)
     a.label("tk_sw")
     a.li("R1", 1); a.li16("R0", ord("l")); a.cmp("R6", "==", "R0"); a.li("R0", -1); a.movcc("R1", "R0")
-    a.li32("P0", FM_MODE); a.st32("P0", 4, "R1"); a.ld32("R0", "P0", 0); a.add("R0", "R0", "R1")
+    a.li32("P0", PAGE_W); a.st32("P0", 4, "R1"); a.ld32("R0", "P0", 0); a.add("R0", "R0", "R1")
     _wrap(a, "R0", "R2")
     a.st32("P0", 0, "R0")
     a.li32("P0", UIROOT_P); a.ld32("R0", "P0", 0); a.li32("R1", 0x00010001); a.call(BUILD_MENUS)
     a.li("R0", 0); a.unlink(); a.pop(6, 5); a.rts()
     a.label("tk_pass")
-    a.mov("R0", "P5"); a.mov("R1", "R7"); a.unlink(); a.pop(6, 5); a.jump_l(OLD_KEY)
+    a.mov("R0", "P5"); a.mov("R1", "R7"); a.unlink(); a.pop(6, 5); a.jump_l(KEY_NEXT)
 
 
 def ch_init(a):
@@ -199,6 +291,8 @@ def ch_init(a):
     a.push(5, 4); a.link(0x14)                    # five registers = 20 bytes
     a.mov("P5", "R0"); a.mov("R7", "R1")
     a.ld32("R6", "FP", 8 + 20 + 0xC)              # the caller's [SP + 0xc]
+    if V14:                                       # one of the eight pages: v1.4's mode 1 (it comes here from 0, 1 and 2)
+        a.li32("P0", FM_MODE); a.li("R0", 1); a.st32("P0", 0, "R0")
     a.li("R5", NT)
     a.label("ti_l")
     a.call("tab_rec"); a.ld32("R2", "P0", 0)
@@ -207,7 +301,7 @@ def ch_init(a):
     a.ld32("R1", "P5", 0x2328); a.cmp("R1", "==", 0); a.if_cc("ti_r", neg=True)
     a.add7("R5", -1); a.cmp("R5", "==", 0); a.if_cc("ti_r")
     # no visible row on this page: the next one in the direction of the last key (forward unless LEFT)
-    a.li32("P4", FM_MODE); a.ld32("R1", "P4", 0); a.ld32("R2", "P4", 4)
+    a.li32("P4", PAGE_W); a.ld32("R1", "P4", 0); a.ld32("R2", "P4", 4)
     a.li("R3", -1); a.cmp("R2", "==", "R3"); a.li("R2", 1); a.movcc("R2", "R3")
     a.add("R1", "R1", "R2")
     _wrap(a, "R1", "R2")
@@ -219,7 +313,7 @@ def ch_rec(a):
     # -> P0 = record of the open page {table, first entry, end, title}; a page number out of range becomes 1.
     # Leaf: uses R0, R1, P0 only and no stack.
     a.label("tab_rec")
-    a.li32("P0", FM_MODE); a.ld32("R0", "P0", 0); a.add7("R0", -1); a.li("R1", NT); a.cmp("R0", "<u", "R1"); a.if_cc("tr_ok")
+    a.li32("P0", PAGE_W); a.ld32("R0", "P0", 0); a.add7("R0", -1); a.li("R1", NT); a.cmp("R0", "<u", "R1"); a.if_cc("tr_ok")
     a.li("R0", 1); a.st32("P0", 0, "R0"); a.li("R0", 0)
     a.label("tr_ok")
     a.shl("R0", 4); a.la("R1", "tabs"); a.add("R0", "R0", "R1"); a.mov("P0", "R0"); a.rts()
@@ -231,7 +325,9 @@ def ch_state(a):
     a.li32("P0", UIROOT_P); a.ld32("R1", "P0", 0); a.li16("R0", MENU_OFF); a.add("R1", "R1", "R0"); a.mov("P0", "R1")
     a.ld32("R0", "P5", 8)
     a.cmp("P3", "==", "P0"); a.if_cc("ts_o", neg=True)
-    a.li32("P0", FM_MODE); a.ld32("R1", "P0", 0); a.add7("R1", -1); a.shl("R1", 4); a.la("P0", "tabs"); a.mov("P1", "R1"); a.add("P0", "P0", "P1")
+    if V14:                                       # v1.4's own pages (modes 3 and 4): every entry as it is
+        a.li32("P0", FM_MODE); a.ld32("R1", "P0", 0); a.cmp("R1", "==", 1); a.if_cc("ts_o", neg=True)
+    a.li32("P0", PAGE_W); a.ld32("R1", "P0", 0); a.add7("R1", -1); a.shl("R1", 4); a.la("P0", "tabs"); a.mov("P1", "R1"); a.add("P0", "P0", "P1")
     a.ld32("P1", "P0", 4); a.cmp("P5", "<u", "P1"); a.if_cc("ts_h")
     a.ld32("P1", "P0", 8); a.cmp("P5", "<u", "P1"); a.if_cc("ts_h", neg=True)
     # on the open page. An entry outside the main table (the film page's) is shown when MASK_REF is
@@ -244,14 +340,35 @@ def ch_state(a):
 def ch_title(a):
     # list draw: -> R0 = the open page's title key
     a.label("tab_title")
-    a.link(0); a.call("tab_rec"); a.ld32("R0", "P0", 0xC); a.unlink(); a.rts()
+    a.link(0); a.call("tab_rec"); a.ld32("R0", "P0", 0xC)
+    if V14:                                       # and R1 = the page: the draw has v1.4's mode (1) in R6
+        a.li32("P0", PAGE_W); a.ld32("R1", "P0", 0)
+    a.unlink(); a.rts()
+
+
+def ch_back(a):
+    # v1.4, MENU or LEFT on the panel's setup page (in place of its 0xc01d4, which went to mode 3): R0 list
+    a.label("tab_back")
+    a.link(0xC); a.mov("P1", "R0")
+    a.li32("P0", FM_MODE); a.li("R2", 1); a.st32("P0", 0, "R2")
+    a.li32("P0", PAGE_W); a.ld32("R2", "P0", 8); a.st32("P1", 0x232C, "R2")
+    a.li("R2", 0); a.st32("P1", 0x48, "R2")
+    a.li32("R1", 0x01000001)                      # as 0xc01d4 gave it: the selection stays
+    a.jump_l(OPEN14 + 0x3A)                       # ... R0 = uiroot; CALL uiroot_build_menus; UNLINK; R0 = 0; RTS
+
+
+def ch_short(a):
+    # v1.4: the panel's own labels for two of its items (data; a NUL in front, so that each stands as a string of its own)
+    a.data(b"\0")
+    for _i, sid, label in PANEL_SHORT:
+        a.label(f"s_panel_{sid:x}"); a.data(label.encode() + b" \0")
 
 
 def ch_bars(a):
     # list draw: one segment per page at the right end of the title line, the open page's in red
     a.label("tab_bars")
     a.push(4); a.link(0xC)
-    a.li32("P0", FM_MODE); a.ld32("R7", "P0", 0); a.li("R6", 1); a.li16("R5", BAR_X)
+    a.li32("P0", PAGE_W); a.ld32("R7", "P0", 0); a.li("R6", 1); a.li16("R5", BAR_X)
     a.label("tb_l")
     a.li32("R4", DIMTXT); a.li32("R0", RED); a.cmp("R6", "==", "R7"); a.movcc("R4", "R0")
     a.mov("R0", "R5"); a.li("R1", BAR_Y); a.li("R2", BAR_W); a.li("R3", BAR_H); a.call(FILLR)
@@ -282,6 +399,7 @@ def ch_data(a, recs=None):
 
 
 LAYOUT = [(0, (ch_key, ch_rec)), (1, (ch_init, ch_lay, ch_data)), (2, (ch_bars, ch_title)), (3, (ch_state,))]
+LAYOUT14 = [(0, (ch_key,)), (1, (ch_init, ch_lay, ch_data)), (2, (ch_bars,)), (3, (ch_title, ch_rec)), (4, (ch_state, ch_back, ch_short))]
 
 
 def assemble(recs=None) -> list:
@@ -289,7 +407,7 @@ def assemble(recs=None) -> list:
     out = []
     for _pass in range(3):
         out = []
-        for ri, chunks in LAYOUT:
+        for ri, chunks in (LAYOUT14 if V14 else LAYOUT):
             lo, hi = REGIONS[ri]
             a = XAsm(lo)
             for c in chunks:
@@ -326,6 +444,12 @@ def _sha(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()[:8]
 
 
+def _far(pc: int, target: int, call: bool = False) -> bytes:
+    """JUMP.L / CALL at pc to target"""
+    off = (target - pc) // 2
+    return struct.pack("<HH", (0xE300 if call else 0xE200) | (off >> 16) & 0xFF, off & 0xFFFF)
+
+
 def _refs(img: bytes, lo: int, hi: int) -> list:
     import m9_base12 as mb
     return [(a, t) for f in (mb.pcrel_refs, mb.word_refs, mb.imm_refs) for a, t in f(img, lo, hi) if not lo <= a < hi]
@@ -345,14 +469,36 @@ def check(img: bytes) -> dict:
     assert struct.unpack_from("<I", img, PICT - B + PICT_N * REC)[0] == 0 and struct.unpack_from("<I", img, FILM - B + FILM_N * REC)[0] == 0
     assert struct.unpack_from("<3I", img, 0x42338 - B) == (MAIN, FILM, PICT), "the page table list 0x42338 changed"
     assert _cstr(img, T_FILM) == "Film simulation" and _cstr(img, T_PICT) == "Image quality"
-    at(0x48E22, "04e30149", "CALL fp_init")
+    if V14:
+        at(0x48E22, _far(0x48E22, INIT14, True).hex(), "CALL 0x4cd34 (v1.4's pages, or fp_init)")
+        for pc in INIT14_SITES:
+            at(pc, _far(pc, FP_INIT).hex(), "0x4cd34: JUMP.L fp_init")
+        for lo, hi, sha, what in CODE14:
+            assert sha is None or _sha(img[lo - B:hi - B]) == sha, f"v1.4's routine at {lo:#x} ({what}) changed"
+        at(OPEN14_TEST, "400c0318", "keys by mode: CC = P0 == 0; IF CC JUMP")
+        at(BACK14_SITE, _far(BACK14_SITE, BACK14).hex(), "the setup page's keys: JUMP.L back to mode 3")
+        assert _refs(img, BACK14, BACK14 + 2) == [(BACK14_SITE, BACK14)] and _refs(img, OPEN14, OPEN14 + 2) == [(0x2C82A, OPEN14)]
+        assert _sha(img[N1 - B:N1_END - B]) == N1_SHA, "room N1 is not the stock code"
+        assert _refs(img, N1, N1_END) == [], "room N1 is referred to"
+        rows = [struct.unpack_from("<IHHII", img, ROWS14 - B + i * 16) for i in range(8)]
+        assert [r[1] for r in rows] == [0x10F7, ID_PANEL, 0x10FD, 0x10FF, 0, 0, 0, 0x10E2], "v1.4's page rows changed"
+        assert rows[1][0] == T_PANEL and _cstr(img, T_PANEL) == "DELETE panel"
+        assert rows[7][0] == T_HOLD and _cstr(img, T_HOLD) == "Hold DELETE" and rows[7][3] == 0x66FD0, "v1.4's switch row changed"
+        import m9_base12 as mb
+        assert [a for a, _t in mb.imm_refs(img, PANEL_TAB, PANEL_TAB + 2)] == [PANEL_TAB_REF], "the panel's item table is read elsewhere"
+        assert _refs(img, PANEL_TAB + 4, PANEL_TAB + PANEL_N * 16) == [], "a word of the panel's item table is referred to"
+        for i, sid, label in PANEL_SHORT:
+            lab, got = struct.unpack_from("<2I", img, PANEL_TAB - B + i * 16)
+            assert got == sid and _cstr(img, lab) == label, f"the panel's item {i} is not {label!r}"
+    else:
+        at(0x48E22, "04e30149", "CALL fp_init")
     at(FP_INIT, "08e1780a48e10c00", "fp_init")
     at(0x54368, "a8a0000c", "menulist_build: state of the entry")
     at(0x5436C, "ee17", "menulist_build: branch on the state")
     at(0x5446E, "ffe34fff", "menulist_init: CALL menulist_build")
     at(OLD_KEY, "e30500e80400", "key handler in the slot")
     at(0xD6454, "ffe208de", "its JUMP.L fp_key")
-    assert struct.unpack_from("<I", img, KEY_SLOT - B)[0] == OLD_KEY, "the MENU list's key slot changed"
+    assert struct.unpack_from("<I", img, KEY_SLOT - B)[0] == KEY_NEXT, "the MENU list's key slot changed"
     at(FM_MODE, "000000000000000000000000", "fm_mode and its two saved words")
     at(0x60CEC, "00e1840a40e10c00" "01e1940a41e10c00" "0b0c" "0106", "list draw: pick the title")
     at(0x60D00, "03e37073", "list draw: CALL tr")
@@ -371,18 +517,19 @@ def check(img: bytes) -> dict:
         at(addr, code, "Leica's loop over the main table")
     # who refers to what the patch replaces or reuses
     assert _refs(img, FP_KEY, FP_KEY_END) == [(0xD6454, FP_KEY)], "fp_key is entered from somewhere else"
-    assert _refs(img, FP_INIT, FP_IS) == [(0x48E22, FP_INIT)], "fp_init is entered from somewhere else"
+    assert sorted(_refs(img, FP_INIT, FP_IS)) == ([(pc, FP_INIT) for pc in INIT14_SITES] if V14 else [(0x48E22, FP_INIT)]), \
+        "fp_init is entered from somewhere else"
     assert _refs(img, KL_MAP, KL_MAP + 0x20) == [(0xD208A, KL_MAP)]
     assert _refs(img, MENU_BUILD, MENU_BUILD + 2) == [(0x5446E, MENU_BUILD)], "menulist_build has another caller"
-    assert sorted(a for a, _t in _refs(img, MENU_INIT, MENU_INIT + 2)) == [0x48D7A, 0x48DB2, 0x48DEA, 0xD203A]
-    assert sorted(a for a, _t in _refs(img, FM_MODE, FM_MODE + 12)) == [0xD2024, 0xD2058, 0xD20E8], "fm_mode is used elsewhere"
+    assert sorted(a for a, _t in _refs(img, MENU_INIT, MENU_INIT + 2)) == sorted([0x48D7A, 0x48DB2, 0x48DEA, 0xD203A] + ([0x4CD84, 0x4CD96] if V14 else []))
+    assert sorted(a for a, _t in _refs(img, FM_MODE, FM_MODE + 12)) == (FM_REFS14 if V14 else [0xD2024, 0xD2058, 0xD20E8]), "fm_mode is used elsewhere"
     assert _refs(img, PICT, PICT + (PICT_N + 1) * REC) == [(0x42340, PICT)], "the picture table is referred to elsewhere"
     card = _refs(img, CARD, CARD_END)
     assert card and all(IC_DRAW <= a < IC_DRAW_END or DETOUR <= a < DETOUR_END for a, _t in card), f"card routine: {card}"
     det = _refs(img, DETOUR, DETOUR_END)
     assert det and all(CARD <= a < CARD_END for a, _t in det), f"the card routine's detour is entered from {det}"
     draw = _refs(img, IC_DRAW, IC_DRAW_END)
-    assert draw in ([(0xFCD08, IC_DRAW)], []), f"custom-INFO draw: {draw}"      # the slot "INFO off" resets
+    assert draw in ([(0xC20FC if V14 else 0xFCD08, IC_DRAW)], []), f"custom-INFO draw: {draw}"      # what "INFO off" turns away
     ents = {k: (rec, f) for k, rec, f in _entries(img, MAIN, MAIN_N) + _entries(img, PICT, PICT_N)}
     assert len(ents) == MAIN_N + PICT_N
     # the film rows follow MASK_REF in the snapshot profile: same mask as the row that led to them, and as theirs
@@ -392,27 +539,47 @@ def check(img: bytes) -> dict:
     assert FILM >= MAIN_END
     for _k, (_rec, f) in ents.items():
         assert f[6] == 0, "the widget word is not empty in the image"
+    if V14:
+        assert ents[PANEL_KEY][1][1] == ID_PANEL and ents[PANEL_KEY][1][2:4] == (0, 6), "the row that opens v1.4's pages"
+        assert ents[("Exposure fix", 0)][1][1:] == (0x10FE, 0, 6, 0, OFFON, 0, 0), "an on / off row of v1.4 looks different"
+        for t in OUTSIDE:                         # rows that leave the main table: shown and hidden like MASK_REF, known to no loop
+            for k in dict(PAGES)[t]:
+                f = ents[k][1]
+                assert f[2] == 0 and f[3] == 6 and f[1] not in BY_ID and f[5] not in BY_OPTIONS, f"{k}: cannot leave the main table"
     return ents
 
 
-def new_main(img: bytes) -> tuple[bytes, list]:
-    """The main table in page order, and for every page (first entry, end) as addresses."""
+def new_main(img: bytes, own: dict | None = None) -> tuple[bytes, list]:
+    """The main table in page order, and for every page (first entry, end) as addresses. own, if given, gets the
+    tables of the pages that have one of their own (OUTSIDE): {address: bytes}."""
     ents = check(img)
     used = [k for _t, rows in PAGES if rows for k in rows]
     assert sorted(used + DROP) == sorted(ents), "PAGES and DROP do not name every entry exactly once"
+    term = img[MAIN - B + MAIN_N * REC:MAIN - B + (MAIN_N + 1) * REC]
+
+    def rec(k):
+        if V14 and k == PANEL_KEY:                # the label of v1.4's row of that name ("DELETE panel")
+            return struct.pack("<I", T_PANEL) + ents[k][0][4:]
+        return ents[k][0]
     out, spans = b"", []
     for _t, rows in PAGES:
         if rows is None:
             spans.append((FILM, FILM + FILM_N * REC))
             continue
-        lo = MAIN + len(out)
-        out += b"".join(ents[k][0] for k in rows)
-        spans.append((lo, MAIN + len(out)))
         shown = [k for k in rows if ents[k][1][3] & 2 and k[1] == 0]
         assert len(shown) <= ROWS_MAX, f"page {_t!r} has {len(shown)} rows"
+        if _t in OUTSIDE:
+            assert len(rows) < T2_SLOTS and OUTSIDE[_t] >= MAIN_END
+            spans.append((OUTSIDE[_t], OUTSIDE[_t] + len(rows) * REC))
+            if own is not None:
+                own[OUTSIDE[_t]] = b"".join(rec(k) for k in rows) + term * (T2_SLOTS - len(rows))
+            continue
+        lo = MAIN + len(out)
+        out += b"".join(rec(k) for k in rows)
+        spans.append((lo, MAIN + len(out)))
+    used = [k for t, rows in PAGES if rows and t not in OUTSIDE for k in rows]
     n = len(out) // REC
     assert n < MAIN_SLOTS
-    term = img[MAIN - B + MAIN_N * REC:MAIN - B + (MAIN_N + 1) * REC]
     out += term * (MAIN_SLOTS - n)
     ne = [struct.unpack_from("<8I", out, i * REC) for i in range(n)]
     for sid in BY_ID:
@@ -428,9 +595,10 @@ def new_main(img: bytes) -> tuple[bytes, list]:
 
 def patches(img: bytes) -> list[dict]:
     """[{addr, old, new, what}] against Pro Max v1.3's BF547 (with or without the XLAB INFO patches)."""
-    table, spans = new_main(img)
+    own: dict = {}
+    table, spans = new_main(img, own)
     titles = [{"Image quality": T_PICT, "Film simulation": T_FILM}.get(t, "s_" + t) for t, _r in PAGES]
-    recs = [(FILM if rows is None else MAIN, lo, hi, title) for (_t, rows), (lo, hi), title in zip(PAGES, spans, titles)]
+    recs = [(FILM if rows is None else OUTSIDE.get(_t, MAIN), lo, hi, title) for (_t, rows), (lo, hi), title in zip(PAGES, spans, titles)]
     regs = assemble(recs)
     G = XAsm.G
     out = []
@@ -444,18 +612,30 @@ def patches(img: bytes) -> list[dict]:
         put(addr, b, what)
         return a
 
-    put(MAIN, table, f"main menu table: {sum(len(r) for _t, r in PAGES if r)} entries in page order, terminators behind")
-    sites = [
-        site(0x48E22, lambda a: a.call(G["tab_init"]), 4, "uiroot_build_menus: CALL fp_init -> CALL tab_init"),
+    put(MAIN, table, f"main menu table: {sum(len(r) for t, r in PAGES if r and t not in OUTSIDE)} entries in page order, terminators behind")
+    for t, data in own.items():
+        put(t, data, f"table of the page {next(k for k, v in OUTSIDE.items() if v == t)!r}: {len(dict(PAGES)[next(k for k, v in OUTSIDE.items() if v == t)])} entries and the end")
+    if V14:
+        sites = [site(pc, lambda a: a.jump_l(G["tab_init"]), 4, "0x4cd34 (called by uiroot_build_menus): JUMP.L fp_init -> tab_init") for pc in INIT14_SITES]
+    else:
+        sites = [site(0x48E22, lambda a: a.call(G["tab_init"]), 4, "uiroot_build_menus: CALL fp_init -> CALL tab_init")]
+    sites += [
         site(0x54368, lambda a: a.call(G["tab_state"]), 4, "menulist_build: state of the entry -> CALL tab_state"),
         site(0xD6454, lambda a: a.jump_l(KEY_CHAIN), 4, "key handler: JUMP.L fp_key -> the handler behind it"),
-        site(0x60CEC, lambda a: (a.call(G["tab_title"]), [a.nop() for _ in range(8)]), 20, "list draw: title of the open page"),
+        site(0x60CEC, lambda a: (a.call(G["tab_title"]), [a.mov("R6", "R1")] if V14 else [a.nop()], [a.nop() for _ in range(7)]), 20,
+             "list draw: title of the open page" + (", and the page in R6" if V14 else "")),
         site(0x60D20, lambda a: (a.link(0xC), a.call(G["tab_bars"]), a.jump_s(0x60D54)), 10, "list draw: segments in place of the hint"),
         site(0x60D54, lambda a: a.cmp("R6", "==", FILM_PAGE), 2, f"list draw: the film note belongs to page {FILM_PAGE}"),
         site(0xD21CA, lambda a: a.call(G["lay_ext"]), 4, "fp_layout: entry and widget -> CALL lay_ext"),
     ]
+    if V14:
+        sites += [site(OPEN14_TEST, lambda a: a.cmp("P0", "==", 1), 2, "keys by mode: SET on the row 0x10e0 opens its page from mode 1 (was 0)"),
+                  site(BACK14_SITE, lambda a: a.jump_l(G["tab_back"]), 4, "the setup page's keys, MENU / LEFT: back to the page it was opened from (was: mode 3)")]
+        put(PAGE_W, struct.pack("<4I", 1, 1, 0, 0), "the open page (1), the direction of the last change, the row to come back to")
+        for i, sid, label in PANEL_SHORT:
+            put(PANEL_TAB + i * 16, struct.pack("<I", G[f"s_panel_{sid:x}"]), f"the DELETE panel's item {label!r}: a label of its own, {label + ' '!r}")
     put(KEY_SLOT, struct.pack("<I", G["tab_key"]), "MENU list key slot -> tab_key")
-    put(FM_MODE, struct.pack("<I", 1), "fm_mode starts as page 1")
+    put(FM_MODE, struct.pack("<I", 1), "fm_mode starts as 1 (one of the eight pages)" if V14 else "fm_mode starts as page 1")
     for lo, hi, a in regs:
         put(lo, a.code, f"new code at {lo:#x} ({len(a.code)} of {hi - lo} bytes): " + ", ".join(sorted(a.labels, key=a.labels.get)[:12]))
     import m9_info_iso
@@ -493,6 +673,7 @@ def _verify_code(a, listing) -> int:
 
 def apply(img: bytes) -> bytes:
     assert struct.unpack_from("<I", img, 0xFCD08 - B)[0] != IC_DRAW, "apply XLAB's INFO patches first: the room is Pro Max's custom-INFO code"
+    assert not V14 or _refs(img, IC_DRAW, IC_DRAW_END) == [], "apply XLAB's INFO patches first: the panel's draw still goes to the custom-INFO draw"
     out = bytearray(img)
     for p in patches(img):
         o = p["addr"] - B
@@ -510,13 +691,13 @@ def pages(img: bytes) -> list:
         if rows is None:
             out.append((t, film))
         else:
-            out.append((t, [k[0] for k in rows if ents[k][1][3] & 2 and k[1] == 0]))
+            out.append((t, ["DELETE panel" if V14 and k == PANEL_KEY else k[0] for k in rows if ents[k][1][3] & 2 and k[1] == 0]))
     return out
 
 
 if __name__ == "__main__":
     import m9_base12
-    m9_base12.configure("v1.3")
+    m9_base12.configure(sys.argv[1] if len(sys.argv) > 1 else "v1.3")
     try:
         bf = m9_base12.base_bf547()
     finally:
