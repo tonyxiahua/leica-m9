@@ -1,0 +1,20 @@
+{
+ "_about": "XLAB 2.3.0 (2026-12-28, the user: 先做出来看看, then 采用，做成 2.3.0): 2.2.0's mix with the menu pages in another order (m9_menu_tabs.PAGES23: film, colour, picture quality, exposure, shooting, camera, service, card and display; Format SD card first on the last page, one press to the left of the first), 'Exposure fix' under 'DR optimizer', and the film page's black and white row named Monochrome. Everything else is promax22_l10n.json.",
+ "_from": "promax22_l10n.json",
+ "_edition": "mix23",
+ "_bf547_menu_order23": true,
+ "_about_version": "2.3",
+ "_bf547_text": {
+  "0xe9bc4": {
+   "new": "v2.3.0"
+  }
+ },
+ "zh_s.qm": {"Monochrome": "单色", "Display & card": null, "Card & display": "存储显示"},
+ "zh.qm": {"Monochrome": "單色", "Display & card": null, "Card & display": "儲存顯示"},
+ "de.qm": {"Monochrome": "Monochrom", "Display & card": null, "Card & display": "Karte & Anzeige"},
+ "fr.qm": {"Monochrome": "Monochrome", "Display & card": null, "Card & display": "Carte et écran"},
+ "it.qm": {"Monochrome": "Monocromia", "Display & card": null, "Card & display": "Scheda e display"},
+ "es.qm": {"Monochrome": "Monocromo", "Display & card": null, "Card & display": "Tarjeta y pantalla"},
+ "jp.qm": {"Monochrome": "モノクロ", "Display & card": null, "Card & display": "カード・表示"},
+ "ru.qm": {"Monochrome": "Монохром", "Display & card": null, "Card & display": "Карта и экран"}
+}

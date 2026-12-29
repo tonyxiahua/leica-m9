@@ -43,6 +43,8 @@ PLACE = [(NOTES14 + "/", "notes/promax_v1.4/")]            # lab path -> path un
 V22 = ([f"l10n/promax22{e}_l10n.json" for e in EDITIONS] + ["l10n/v22_editions.json", "l10n/v22_desc_looks.json"]
        + [f"{NOTES14}/{n}" for n in ("PLAN.md", "digest_88_111.md", "digest_112_141.md")]
        + [f"{NOTES14}/v14_{n}.py" for n in ("check_release", "compare_base", "diff", "hits", "notes", "overlap", "rooms")])
+# XLAB 2.3.0 (2.2.0 with the menu pages in a new order): the text files and the list of its editions
+V23 = [f"l10n/promax23{e}_l10n.json" for e in EDITIONS] + ["l10n/v23_editions.json"]
 FILES = [f"scripts/{n}.py" for n in SCRIPTS] + [
     "scripts/m9_bfdis.c", "scripts/m9_m16dis.c", "scripts/m9_qr_read.swift",
     "l10n/promax_l10n.json", "l10n/promax12_l10n.json", "l10n/promax13_l10n.json", "l10n/promax16_l10n.json",
@@ -53,7 +55,7 @@ FILES = [f"scripts/{n}.py" for n in SCRIPTS] + [
     # XLAB 20: the look data (vision3, fuji, kodak: derived from spektrafilm's profiles, CC BY-SA 4.0; bw: from data sheets)
     "film_looks/vision3.json", "film_looks/fuji.json", "film_looks/kodak.json", "film_looks/bw.json", "film_looks/lab.json", "film_looks/LICENSE.md",
     "emu_lab/README.md", "emu_lab/m9hle_mcu_info.patch",
-] + V20 + V22
+] + V20 + V22 + V23
 TEXT = {".py", ".c", ".json", ".md", ".txt", ".patch", ".swift"}
 
 

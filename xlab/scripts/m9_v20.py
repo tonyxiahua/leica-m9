@@ -81,6 +81,7 @@ SP_PUT = 0x47660                                         # Pro Max's sp_put2: st
 SP_OLD = "08e16c0a" "48e10c00" "3860" "4154" "2060" "0108" "1060" "0807" "1860" "0108" "2860" "0807" "0860" "0108" "2860" "0807" "03e2"
 SP_MOVES = (0x47672, 0x4767A, 0x47682)                   # its three IF CC R1 = R0
 # the film look's options in menu order: name (an address, or a string of this patch), value
+N_MONO = "Monochrome"                                    # the black and white row's name with mt.ORDER23
 N_400H, N_XTRA = "Pro 400H", "X-TRA 400"
 LOOK_OPTS = [(S_OFF, 0), (S_5207, 5), ("5219", 4), (S_800T, 2), (N_400H, 1), (N_XTRA, 3)]
 import m9_v20_edition as _ed  # noqa: E402
@@ -191,7 +192,7 @@ def check(img: bytes) -> dict:
     at(img, DISP_HEAD, "04e2", "head of the dispatch chain")
     old_get, old_disp = v17._target(img, GET_HEAD), v17._target(img, DISP_HEAD)
     assert img[old_disp - B:old_disp - B + 4] == bytes.fromhex("23e10240"), "the dispatch chain does not start with XLAB 17's wb_disp"
-    at(img, HINT - 4, "1e0c" "1310", "list draw: the film page's test")
+    at(img, HINT - 4, struct.pack("<H", 0x0C06 | mt.FILM_PAGE << 3).hex() + "1310", "list draw: the film page's test")
     at(img, HINT, "00e1cd0a" "40e10c00", "list draw: the hint's text")
     at(img, HINT_END, "01e80000", "list draw: UNLINK behind the hint")
     assert v17._target(img, HINT + 8) == TR and v17._target(img, HINT + 0x20) == TEXT
@@ -417,8 +418,10 @@ def layout(img: bytes, k: dict, chars: dict | None, block: int) -> dict:
         if not isinstance(t, int):
             add("s_" + t, t.encode() + b"\0")
     add("look_opts", b"".join(struct.pack("<5I", text(t), v, 0, 0x100, 0) for t, v in LOOK_OPTS) + bytes(20), 4)
+    # with the menu order after 2.2.0 the row is "Monochrome" (Off, Black & White, Sepia), not the name of one of its values
+    mono = add("s_" + N_MONO, N_MONO.encode() + b"\0") if mt.ORDER23 else S_BW
     look_row = f[0][:5] + (pos["look_opts"],) + f[0][6:]
-    table = b"".join(struct.pack("<8I", *e) for e in (look_row, (S_BW, BW_ID, 0, 6, 0, bw_opts, 0, 0), f[1], f[2], f[3]))
+    table = b"".join(struct.pack("<8I", *e) for e in (look_row, (mono, BW_ID, 0, 6, 0, bw_opts, 0, 0), f[1], f[2], f[3]))
     add("film", table, 4)
     for name, (face, band, pieces) in EMBLEMS.items():
         rec = struct.pack("<2I", face, band)
@@ -429,6 +432,8 @@ def layout(img: bytes, k: dict, chars: dict | None, block: int) -> dict:
     add("s_tag", TAG.encode() + b"\0")
     rec = b""
     for n, (i, v, e, t) in enumerate(DESC):
+        if (i, v) == (BW_ID, ANY):
+            t = mono
         rec += struct.pack("<2H2I2H", i, v, pos["e_" + e] if e else 0, text(t), 2 * n, 2 * n + 1)
     add("desc_tab", rec + bytes(4), 4)
     opts = struct.pack("<5I", S_OFF, 0, 0, 0x100, 0) + struct.pack("<5I", S_BW, 1, 0, 0x100, 0) + struct.pack("<5I", S_VINT, 2, 0, 0x100, 0) + bytes(20)

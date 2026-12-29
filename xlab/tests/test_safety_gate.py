@@ -2197,13 +2197,13 @@ class GateBase14(unittest.TestCase):
         for bad in ("2.", ".2", "2.2.0", "222", "2,2", ""):
             with self.assertRaises(AssertionError):
                 m9_v17.digits(bad)
-        sets = self.info["bf547_patch_sets"]                     # XLAB 22's own set, then one an edition in its stead
+        sets = [x for x in self.info["bf547_patch_sets"] if not x.get("release")]   # XLAB 22's own set, then one an edition in its stead (2.3.0's: GateRelease230)
         self.assertEqual(sets[0]["name"], self.V22)
         self.assertNotIn("alternative_to", sets[0])
         self.assertEqual([x.get("alternative_to") for x in sets[1:]], [self.V22] * 4)
         self.assertEqual(len({x["name"] for x in sets}), 5)
         for recs in (POLICY["font_variants"], POLICY["luts_variants"]):   # a font and a colour data file each, tied to its set
-            mine = [x for x in recs if x.get("base") == "promax_v1.4"]
+            mine = [x for x in recs if x.get("base") == "promax_v1.4" and not x.get("release")]
             self.assertEqual(sorted(x["with_set"] for x in mine), sorted(x["name"] for x in sets))
             self.assertEqual(len({x["sha256"] for x in mine}), 5)
         # the evidence on record says that nothing of it has been on a camera
@@ -2307,8 +2307,8 @@ class GateBase14(unittest.TestCase):
                     else:
                         self.assertNotIn(l["look"], lines2)
             # its font and its colour data are the registered ones, no other edition's and not XLAB 22's
-            self.assertEqual([y["with_set"] for y in POLICY["font_variants"] if y["sha256"] == g.sha256(font)], [e["set"]])
-            self.assertEqual([y["with_set"] for y in POLICY["luts_variants"] if y["sha256"] == g.sha256(luts)], [e["set"]])
+            for recs, leaf in ((POLICY["font_variants"], font), (POLICY["luts_variants"], luts)):   # (2.3.0 has the same colour data: GateRelease230)
+                self.assertEqual([y["with_set"] for y in recs if y["sha256"] == g.sha256(leaf) and not y.get("release")], [e["set"]])
             # the rest is XLAB 22: the texts, FONT2, the other processor; the main program but for the film page's tables,
             # the about page's label and the Firmware row's text - nothing of the INFO page's cursor, the keys or the
             # key-repeat fix differs
@@ -2696,6 +2696,191 @@ class GateBase14(unittest.TestCase):
         self.assertIn('room=dict(pol.get("gui_ram", {}).get("room", {}), **GUI_RAM["room"])', src)
         self.assertTrue(any(r.get("base") == "promax_v1.3" for r in POLICY["luts_variants"]))
         self.assertTrue(any(r.get("base") == "promax_v1.4" for r in POLICY["luts_variants"]))
+
+
+class GateRelease230(unittest.TestCase):
+    """XLAB 2.3.0 (2026-12-28; the user on the trial in the emulator: "采用，做成 2.3.0"): the five packages of 2.2.0 with the
+    menu in another order (m9_menu_tabs.PAGES23). What the menu is, is read out of the package here, not out of the script.
+    2.2.0 is published: its five sets stay registered, its packages go on passing. Of 2.3.0 only the mix has been on a camera
+    (2026-12-28, the user: "刷过了，正常", nothing item by item)."""
+
+    V22 = GateBase14.V22
+    P = GateBase14.P
+    PAGES = [("Film simulation", ["Film look", "Monochrome", "Grain effect", "Date print"]),
+             ("Color", ["Color saturation", "Color saturation", "Contrast", "Sharpening", "Enhanced AWB", "WB shift", "Color managem."]),
+             ("Image quality", ["DR optimizer", "Exposure fix", "High ISO NR", "High quality JPG", "DNG setup"]),
+             ("Exposure", ["AUTO ISO setup", "Exp. comp. setup", "Bracketing setup", "Bracketing setup", "Flash sync", "Auto slow sync"]),
+             ("Shooting", ["Self timer", "Advance", "Lens detection", "Save user profile"]),
+             ("Camera", ["Auto power off", "Acoustic signal", "Date", "Time", "Language"]),
+             ("Service", ["Sensor cleaning", "Pixel mapping", "Reset", "Firmware"]),
+             ("Card & display", ["Format SD card", "Folder managem.", "USB connection", "Auto review", "Histogram", "Monitor brightness"])]
+    ICONS = ["film", "color", "quality", "exposure", "shooting", "camera", "service", "display"]
+
+    @classmethod
+    def setUpClass(cls):
+        import subprocess
+        import m9_v20_edition as ed
+        cls.info = next(b for b in POLICY["bases"] if b["id"] == "promax_v1.4")
+        cls.e22, cls.e23 = ({n[:-2]: e for n, e in eds.items()} for eds in (ed.editions22(), ed.editions23()))
+        # built anew, each in a process of its own (two at a time); 2.2.0's are the published files where they are at hand
+        jobs = [(f"{v}_{n}", e["text"]) for v, eds in (("22", cls.e22), ("23", cls.e23)) for n, e in eds.items()]
+        cls.pkg = {}
+        for i in range(0, len(jobs), 2):
+            run = []
+            for key, text in jobs[i:i + 2]:
+                cls.pkg[key] = TMP / f"rel230_{key}.upd"
+                run.append(subprocess.Popen([sys.executable, str(LAB / "scripts" / "m9_promax_l10n.py"), "build", str(cls.pkg[key]), str(LAB / "l10n" / text)],
+                                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True))
+            for q in run:
+                out, _ = q.communicate()
+                assert q.returncode == 0, out[-800:]
+        cls.dec, cls.x = {}, {}
+        for key, q in cls.pkg.items():
+            cls.dec[key], nodes = g.open_upd(q.read_bytes(), ST.key)
+            cls.P561 = next(p for p, n in nodes.items() if p.startswith("BF561/") and not n["is_pwad"])
+            cls.x[key] = {p: g.blob(cls.dec[key], nodes[p]) for p in cls.P + (cls.P561,)}
+
+    def menu(self, bf):
+        """[(title, first entry, end, [labels])] of the eight pages and the names of their icons, from the program's own tables"""
+        import m9_icons
+        words = lambda a, n: struct.unpack_from(f"<{n}I", bf, a - 0x20000)
+        text = lambda a: bytes(bf[a - 0x20000:bf.index(b"\0", a - 0x20000)]).decode("latin-1")
+        inside = lambda a: 0x20000 <= a < 0x20000 + len(bf)
+        tabs, icons = [], []
+        where = {}
+        for name, data in m9_icons.load().items():
+            i = bf.find(data) if len(data) == 64 else -1
+            if i >= 0:
+                where[i + 0x20000] = name
+        for o in range(0, len(bf) - 128, 4):
+            t = struct.unpack_from("<32I", bf, o)
+            if t[3::4].count(0xC0A84) == 1 and t[3::4].count(0xC0A94) == 1 and all(map(inside, t[3::4])):   # the two titles Pro Max has itself
+                tabs.append(t)
+            if all(x in where for x in t[:8]):
+                icons.append([where[x] for x in t[:8]])
+        self.assertEqual((len(tabs), len(icons)), (1, 1))
+        t = tabs[0]
+        return [(text(t[4 * i + 3]), t[4 * i + 1], t[4 * i + 2], [text(words(a, 1)[0]) for a in range(t[4 * i + 1], t[4 * i + 2], 32)]) for i in range(8)], icons[0]
+
+    def test_menu_order(self):
+        words = lambda bf, a: struct.unpack_from("<8I", bf, a - 0x20000)
+        for n in self.e23:
+            bf, b22 = self.x[f"23_{n}"]["BF547"], self.x[f"22_{n}"]["BF547"]
+            pages, icons = self.menu(bf)
+            self.assertEqual([(t, rows) for t, _lo, _hi, rows in pages], self.PAGES, n)
+            self.assertEqual(icons, self.ICONS, n)
+            # 2.2.0's menu is what it was
+            old, old_icons = self.menu(b22)
+            self.assertEqual([t for t, *_ in old], ["Color", "Image quality", "Film simulation", "Exposure", "Shooting", "Display & card", "Camera", "Service"])
+            self.assertEqual(old_icons, ["color", "quality", "film", "exposure", "shooting", "display", "camera", "service"])
+            # nothing is lost or added: the same entries (setting, state, profile mask, list), only their places differ;
+            # the film page's second row has another name
+            ents = lambda img, pg: sorted(words(img, a)[1:6] for _t, lo, hi, _r in pg for a in range(lo, hi, 32))
+            strip = lambda rows: sorted(r[:4] for r in rows)                    # (the list pointer of a row of XLAB's own moves with the strings)
+            self.assertEqual(strip(ents(bf, pages)), strip(ents(b22, old)), n)
+            # Format SD card is the first row of the last page (MENU, one press to the left, SET) and its entry is the one 2.2.0 has
+            fmt = words(bf, pages[7][1])
+            self.assertEqual(fmt[1], 0x1021)
+            self.assertIn(fmt, [words(b22, a) for a in range(old[5][1], old[5][2], 32)])
+            # the hint under the rows belongs to the film page: "R6 == 1" (2.2.0: 3)
+            self.assertEqual((struct.unpack_from("<H", bf, 0x60D54 - 0x20000)[0], struct.unpack_from("<H", b22, 0x60D54 - 0x20000)[0]), (0x0C06 | 1 << 3, 0x0C06 | 3 << 3))
+            self.assertIn(b"Monochrome\0", bf)
+            self.assertNotIn(b"Monochrome\0", b22)
+
+    def test_texts(self):
+        import m9_v17
+        for n in self.e23:
+            langs = {l["name"]: {q["src"]: q["dst"] for q in l["pairs"]} for l in tt.parse_trans(self.x[f"23_{n}"]["GUI/TRANS"])["languages"] if not l.get("empty")}
+            old = {l["name"]: {q["src"]: q["dst"] for q in l["pairs"]} for l in tt.parse_trans(self.x[f"22_{n}"]["GUI/TRANS"])["languages"] if not l.get("empty")}
+            self.assertEqual(len(langs), 8)
+            f1 = g._font_map(self.x[f"23_{n}"]["GUI/FONT1"])
+            for lang, pairs in langs.items():
+                self.assertEqual(set(pairs) ^ set(old[lang]), {"Monochrome", "Card & display", "Display & card"}, (n, lang))
+                self.assertEqual({k: v for k, v in pairs.items() if k in old[lang]}, {k: v for k, v in old[lang].items() if k in pairs}, (n, lang))
+                for t, _rows in self.PAGES:                                 # every title between the icon and the page marks
+                    self.assertTrue(all(ord(c) in f1 for c in pairs[t]), (lang, t))
+                    self.assertLessEqual(sum(f1[ord(c)] for c in pairs[t]), m9_v17.TITLE_MAX_PX, (lang, t))
+            for lang in ("zh_s.qm", "zh.qm"):                               # four characters each
+                self.assertEqual([len(langs[lang][t]) for t, _r in self.PAGES], [4] * 8, lang)
+            self.assertEqual((langs["zh_s.qm"]["Card & display"], langs["zh_s.qm"]["Monochrome"]), ("存储显示", "单色"))
+
+    def test_packages(self):
+        import m9_promax_l10n as l10n
+        import m9_v17
+        url = l10n.load_text(LAB / "l10n" / "promax23_l10n.json")["_qr_url"]
+        sets = {x["name"]: x for x in self.info["bf547_patch_sets"]}
+        self.assertEqual([x.get("release") for x in self.info["bf547_patch_sets"]], [None] * 5 + ["2.3.0"] * 5)
+        self.assertEqual({n: (e["version"], e["about_version"], e.get("relabel", ["", ""])[1]) for n, e in self.e23.items()},
+                         {"mix": ("v2.3.0", "2.3", ""), "kodak": ("v2.3.0K", "2.3", "v2.3.0K:"), "fuji": ("v2.3.0F", "2.3", "v2.3.0F:"),
+                          "mono": ("v2.3.0M", "2.3", "v2.3.0M:"), "sepia": ("v2.3.0S", "2.3", "v2.3.0S:")})
+        applied = lambda res: [x for x in sets if any(m.startswith(f"BF547 补丁「{x}」已整套应用") for m in res["notes"])]
+        for n, e in self.e23.items():
+            res = gate(self.pkg["23_" + n], legacy=True)
+            self.assertEqual((res["verdict"], res["level"], res["reference"]), ("PASS", "L3", "promax_v1.4"), n)
+            self.assertEqual(applied(res), [e["set"]], n)
+            rec = sets[e["set"]]
+            self.assertEqual((rec["alternative_to"], rec["requires"]), (self.V22, []))
+            for part in ("113–141", "四个胶片版本没有上过相机"):
+                self.assertIn(part, rec["evidence"])
+            new, old = self.x["23_" + n], self.x["22_" + n]
+            bf = new["BF547"]
+            self.assertEqual(bf[0xE9BC4 - 0x20000:0xE9BC4 - 0x20000 + 8], e["version"].encode().ljust(8, b"\0"))
+            for number, there in (("2.3", True), ("2.2", False)):          # the about page's number, as the page draws it
+                self.assertIs(m9_v17.digits_desc(number, m9_v17.QR_X + m9_v17.qr_side(url) + m9_v17.QR_GAP) in bf, there, (n, number))
+            # the picture is 2.2.0's: colour data, FONT2, the other processor the same; FONT1 but for the tag in one line
+            for path in ("LUTS/PROCESS/LUTS", "GUI/FONT2", self.P561):
+                self.assertEqual(new[path], old[path], (n, path))
+            if n == "mix":
+                self.assertEqual(new["GUI/FONT1"], old["GUI/FONT1"])
+            else:
+                tag22, tag23 = (d[n]["relabel"][1].encode() for d in (self.e22, self.e23))
+                self.assertEqual(new["GUI/FONT1"], old["GUI/FONT1"].replace(tag22, tag23), n)
+                self.assertGreaterEqual(old["GUI/FONT1"].count(tag22), 1)
+            # 2.2.0 passes as before and is the file that was published
+            res = gate(self.pkg["22_" + n], legacy=False)
+            self.assertEqual((res["verdict"], applied(res)), ("PASS", [self.e22[n]["set"]]), n)
+            self.assertEqual(g.sha256(self.pkg["22_" + n].read_bytes()),
+                             {"mix": "f9d2328dae3a33a3fc350088afc961154b6a2fbbed952ea0592096d8265f6a4e", "kodak": "1d93a0085bfadeb130ad2b5861954acf9a3f65aa41ed13fbfce60ed1e370fe63",
+                              "fuji": "80d873fb502a0f01010da979890989a4f93012bb43306231506f444c8df8486e", "mono": "8ee1ec925e449085e508c5059634a6b27c1df307f6c2cf7830255b3f74713cfe",
+                              "sepia": "be90c44146f766e3e3f7bfbc4ab674007a0c7955f0a5b5e49e0ec08bb85a0a99"}[n])
+            out = OUT / f"m9_v1216_promax14_xlab_v2.3.0{'' if n == 'mix' else '_' + n}.upd"
+            if out.exists():                                                # the packages in output/ are these, byte for byte
+                self.assertEqual(out.read_bytes(), self.pkg["23_" + n].read_bytes(), n)
+
+    def test_refuses_changed_or_mixed(self):
+        import m9_promax_l10n as l10n
+
+        def verdict(name, start, **leaves):
+            tree = l10n.parse_wad(self.dec[start])
+            for k, val in leaves.items():
+                l10n.set_leaf(tree, dict(bf="BF547", font="GUI/FONT1", luts="LUTS/PROCESS/LUTS")[k], bytes(val))
+            q = TMP / f"rel230_v_{name}.upd"
+            q.write_bytes(g.seal_upd(l10n.build_wad(tree), ST.key))
+            r = gate(q)["verdict"]
+            q.unlink()
+            return r
+        x = self.x
+        mono, kodak = x["23_mono"], x["23_kodak"]
+        self.assertEqual(verdict("same", "23_kodak"), "PASS")
+        # half of 2.2.0's menu, half of 2.3.0's: the main table of the one in the program of the other
+        half = bytearray(kodak["BF547"])
+        half[0x2AEC8 - 0x20000:0x2AEC8 - 0x20000 + 38 * 32] = x["22_kodak"]["BF547"][0x2AEC8 - 0x20000:0x2AEC8 - 0x20000 + 38 * 32]
+        self.assertNotEqual(bytes(half), kodak["BF547"])
+        bit = bytearray(kodak["BF547"])
+        bit[0x2AEC8 - 0x20000 + 4] ^= 0x01
+        for name, start, kw in (("half", "23_kodak", dict(bf=half)), ("bit", "23_kodak", dict(bf=bit)),
+                                ("font_of_mono", "23_kodak", dict(font=mono["GUI/FONT1"])), ("luts_of_mono", "23_kodak", dict(luts=mono["LUTS/PROCESS/LUTS"])),
+                                ("program_of_mono", "23_kodak", dict(bf=mono["BF547"])), ("font_of_220", "23_kodak", dict(font=x["22_kodak"]["GUI/FONT1"])),
+                                ("program_in_220", "22_kodak", dict(bf=kodak["BF547"]))):
+            self.assertEqual(verdict(name, start, **kw), "FAIL", name)
+
+    def test_switch_is_off_by_itself(self):
+        import m9_menu_tabs as mt
+        for name in ("promax22_l10n.json", "promax21_l10n.json", "promax20_l10n.json"):
+            self.assertNotIn("_bf547_menu_order23", json.loads((LAB / "l10n" / name).read_text(encoding="utf-8")))
+        with self.assertRaises(AssertionError):                             # not on Pro Max v1.2 / v1.3
+            self.assertFalse(mt.V14)
+            mt.order23(True)
 
 
 class CardPrep(unittest.TestCase):

@@ -22,16 +22,26 @@ dark screen, on the INFO page and with the cursor on (Pro Max v1.4 as published 
 
 Start state: nothing on the LCD or the MENU open, interface language given by --lang.
     python3 scripts/m9_emu_v22.py --port 8774 --out emu_lab/shots/v22 --lang en en de fr it es jp zh zh_s ru
+    ... --menu 2.3                              # XLAB 2.3.0: the same walk with the pages in the order of m9_menu_tabs.PAGES23
 """
 import argparse
 import time
 
 import m9_v22_cells as cells
+import m9_emu_tabs as tabs
 from m9_emu_tabs import LANGS, Tabs, P_COLOR, P_SERVICE, R_FIRMWARE, R_PIXMAP, red
 
 P_FILM = 3
 NP = 8
 CELL = {cells.F_LOOK: "look", cells.F_ISO: "iso", cells.F_LENS: "lens", cells.F_WB: "wb", cells.F_EV: "ev"}
+
+
+def menu23():
+    """the page numbers and rows of XLAB 2.3.0"""
+    global P_FILM, P_SERVICE
+    P_FILM, P_SERVICE = 1, 7
+    tabs.P_COLOR, tabs.P_CAMERA, tabs.P_SERVICE = 2, 6, 7
+    tabs.ROWS = [4, 6, 5, 5, 4, 5, 4, 6]
 
 
 class V22(Tabs):
@@ -243,12 +253,17 @@ def main():
     ap.add_argument("--out", default="emu_lab/shots/v22")
     ap.add_argument("--lang", required=True)
     ap.add_argument("--full", type=int, default=None, help="walk only the first N languages in full, the others short (the editions)")
+    ap.add_argument("--menu", choices=("2.2", "2.3"), default="2.2", help="the order of the pages")
     ap.add_argument("langs", nargs="+")
     a = ap.parse_args()
+    if a.menu == "2.3":
+        menu23()
     w = V22(a.port, a.out)
     w.awake()
-    if w.look()[0] is None:                                    # the MENU is not open yet
-        w.k("menu"); time.sleep(1.0)
+    for _ in range(4):                                         # the MENU is not open yet (just switched on, the first press can be lost)
+        if w.look()[0] is not None:
+            break
+        w.k("menu"); time.sleep(1.5); w.settle()
     now = a.lang
     for n, lang in enumerate(a.langs):
         assert lang in LANGS, lang

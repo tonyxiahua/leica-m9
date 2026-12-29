@@ -32,6 +32,11 @@
 | **XLAB 2.2.0 Fujifolm 版**（tag `xlab-v2.2.0-fujifolm`，有 Release） | 2026-12-28 | v1.4 | 同上；C200、Pro 400H、X-TRA 400、Velvia 100、800T；`v2.2.0F`，Fujifolm Edition | 没有实机报告；门禁和模拟器通过 |
 | **XLAB 2.2.0 黑白版**（tag `xlab-v2.2.0-mono`，有 Release） | 2026-12-28 | v1.4 | 同上；Tri-X 200、400、1600、3200、800T；`v2.2.0M`，Mono Edition | 没有实机报告；门禁和模拟器通过 |
 | **XLAB 2.2.0 褐色版**（tag `xlab-v2.2.0-sepia`，有 Release） | 2026-12-28 | v1.4 | 同上；黑白版的四款加褐色调、800T；`v2.2.0S`，Sepia Edition | 没有实机报告；门禁和模拟器通过 |
+| **XLAB 2.3.0**（tag `xlab-v2.3.0`，有 Release） | 2026-12-28 | v1.4 | 只改菜单：八页换成新顺序（胶片模拟在前，存储显示在后），“显示存储”改叫“存储显示”、第一行是格式化 SD 卡，“曝光矫正”挪到“动态范围优化”下面，胶片页“黑白”一行改叫“单色”；固件一行 `v2.3.0`，关于页 2.3 | 已刷，“刷过了，正常”（2026-12-28，没有逐项报告） |
+| **XLAB 2.3.0 Kodok 版**（tag `xlab-v2.3.0-kodok`，有 Release） | 2026-12-28 | v1.4 | 2.3.0 的菜单；四款胶片风格和 2.2.0 的同一版相同；`v2.3.0K` | 没有实机报告；门禁和模拟器通过 |
+| **XLAB 2.3.0 Fujifolm 版**（tag `xlab-v2.3.0-fujifolm`，有 Release） | 2026-12-28 | v1.4 | 同上；`v2.3.0F` | 没有实机报告；门禁和模拟器通过 |
+| **XLAB 2.3.0 黑白版**（tag `xlab-v2.3.0-mono`，有 Release） | 2026-12-28 | v1.4 | 同上；`v2.3.0M` | 没有实机报告；门禁和模拟器通过 |
+| **XLAB 2.3.0 褐色版**（tag `xlab-v2.3.0-sepia`，有 Release） | 2026-12-28 | v1.4 | 同上；`v2.3.0S` | 没有实机报告；门禁和模拟器通过 |
 
 XLAB 21（胶片色彩重调，基础仍是 v1.3）没有发布，它的色彩数据并进了 2.2.0。
 
@@ -41,6 +46,11 @@ SHA-256（按[自己生成](#自己生成)的步骤，结果应当逐字节相�
 
 | 版本 | SHA-256 |
 |---|---|
+| XLAB 2.3.0（混合款） | `abb51441965a562792525d19d88b8507d03d340070d2f10155829eed855e3e24` |
+| XLAB 2.3.0 Kodok 版 | `5478d34c271a33b567e4ce49408288ea4bfa95ce25412692a1f3b4c7ab3d6d00` |
+| XLAB 2.3.0 Fujifolm 版 | `9a4e9bc70eb8785d73c773685f6bd096726bd5d27b89eea022d2beaa419beedd` |
+| XLAB 2.3.0 黑白版 | `e76d54d3b199bb13329c7bb933df0c67826903f3e9710ca0b4f580f56271465f` |
+| XLAB 2.3.0 褐色版 | `ad86acf154e37c2a765c7fac91c7ac68272aca4a9997a6008737d835467a054e` |
 | XLAB 2.2.0（混合款） | `f9d2328dae3a33a3fc350088afc961154b6a2fbbed952ea0592096d8265f6a4e` |
 | XLAB 2.2.0 Kodok 版 | `1d93a0085bfadeb130ad2b5861954acf9a3f65aa41ed13fbfce60ed1e370fe63` |
 | XLAB 2.2.0 Fujifolm 版 | `80d873fb502a0f01010da979890989a4f93012bb43306231506f444c8df8486e` |
@@ -64,6 +74,7 @@ SHA-256（按[自己生成](#自己生成)的步骤，结果应当逐字节相�
 
 ## 还没确认的事
 
+- XLAB 2.3.0 混合款实机只有“刷过了，正常”一句报告，新的页序和格式化弹窗没有逐项说；四个胶片版本没有刷进过相机。改过的两个名字（“单色”“存储显示”）的译名没有请母语者看过。下面写 2.2.0 的几条对 2.3.0 同样成立：两版只有菜单不同。
 - XLAB 2.2.0 混合款实机只有“刷过了，正常”一句报告。INFO 页的光标和按住方向键、有照片时的 PLAY、曝光矫正、降噪、反差和锐度、镜头 EXIF、检测坏点、五款胶片风格的出片，都没有逐项的报告。四个胶片版本没有刷进过相机。
 - 上游第 113–141 步没有逐项的真机记录，上游自己标着“未上机”；曝光矫正、快调、降噪、800T 暗场景红晕的最终样子都在这一段里。查到的证据逐条列在 [notes/promax_v1.4/PLAN.md](notes/promax_v1.4/PLAN.md)。
 - 上游第 142 步（快速切换“个人设定”时死机的修正）没有收进 2.2.0：INFO 页的光标只有五项，不含个人设定，DELETE 面板没有入口，碰不到上游说的触发方式；徕卡原来的消息函数在信箱满时丢消息的弱点还在。第 143 步修的两处（按住方向键、USB 读卡模式的一个小函数）2.2.0 里已经用自己的办法改掉，五个包逐个核对过；USB 那一处只有静态证据。
@@ -103,6 +114,7 @@ SHA-256（按[自己生成](#自己生成)的步骤，结果应当逐字节相�
 | `scripts/m9_vision3_samples.py` | 把一张相机标准 JPG 在电脑上过一遍某款风格，出样片（不是相机拍的） |
 | `scripts/m9_v22_cells.py`、`m9_v22_font.py`、`m9_register_v14.py`、`m9_emu_v22.py` | XLAB 2.2.0：INFO 页的三格、光标和按键；v1.3 的英文数字字形；把 v1.4 基础包和五套补丁登记进安全策略；在模拟器里走一遍 |
 | `l10n/promax22_l10n.json`、`promax22_<版本>_l10n.json`、`v22_editions.json`、`v22_desc_looks.json` | XLAB 2.2.0 和四个胶片版本的文字、版本标注、十款彩色胶片的第二行说明 |
+| `l10n/promax23_l10n.json`、`promax23_<版本>_l10n.json`、`v23_editions.json` | XLAB 2.3.0 和四个胶片版本的文字和版本标注；页的内容在 `scripts/m9_menu_tabs.py` 的 `PAGES23`，登记用 `m9_register_v14.py v230` |
 | `notes/promax_v1.4/` | 换到上游 v1.4 的方案、第 88–141 步的摘要、只读的比对脚本 |
 | `scripts/m9_pick.py`、`l10n/v21_catalog.json` | 自选四款胶片风格出一份固件的工具（没有发布过用它出的包） |
 | `scripts/m9_emu_v20.py` | 在模拟器里走 XLAB 20 的胶片页、黑白、INFO 页和关机再开 |
@@ -116,16 +128,17 @@ SHA-256（按[自己生成](#自己生成)的步骤，结果应当逐字节相�
 
 1. 从徕卡官网下载 1.216，放到 `firmware/m9-1_216.upd`，再复制一份到 `sd_ready/B_stock_rollback/M9-1_216.UPD`（回退卡用，门禁会核对它和官方包逐字节相同）。
 2. 取出密钥：`python3 scripts/m9_unpack.py firmware/m9-1_216.upd extracted`
-3. XLAB 2.2.0 用上游 v1.4 第 141 步的 `M9-2_014.UPD`，放到 `bases/promax_v1.4/M9-2_014.UPD`（SHA-256 `66831ecb…e79e`）。上游 2026-12-28 把 Release v1.4 里的同名文件换成了第 143 步的（`e6c8c9cb…0182`），门禁不认；第 141 步的要按 `mods/m9-plus/mod-menu141.json` 在本机生成，结果和上面的 SHA-256 是否逐字节相同没有试过。它的英文数字字形取自 v1.3，所以下面的 v1.3 也要有。XLAB 15 – 20 用 Pro Max v1.3：按上游 [docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md)（`tools/mkdata.py`，再 `tools/m9fw.py build mods/m9-plus/mod-menu87.json`）在本机生成，或用上游 Release v1.3 的 `M9-2_013.UPD`，放到 `bases/promax_v1.3/M9-2_013.UPD`（SHA-256 `b29b215a…17f3`）。XLAB 14 用 v1.2（mod-menu41，`bases/promax_v1.2/M9-2_012.UPD`，`f6e95ca9…1807`），XLAB 13 及以前用 v1.0（`7587a37`，mod-menu29，`bases/promax_v1.0/M9-1_216.UPD`，`56db9704…5895`）。
+3. XLAB 2.2.0 和 2.3.0 用上游 v1.4 第 141 步的 `M9-2_014.UPD`，放到 `bases/promax_v1.4/M9-2_014.UPD`（SHA-256 `66831ecb…e79e`）。上游 2026-12-28 把 Release v1.4 里的同名文件换成了第 143 步的（`e6c8c9cb…0182`），门禁不认；第 141 步的要按 `mods/m9-plus/mod-menu141.json` 在本机生成，结果和上面的 SHA-256 是否逐字节相同没有试过。它的英文数字字形取自 v1.3，所以下面的 v1.3 也要有。XLAB 15 – 20 用 Pro Max v1.3：按上游 [docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md)（`tools/mkdata.py`，再 `tools/m9fw.py build mods/m9-plus/mod-menu87.json`）在本机生成，或用上游 Release v1.3 的 `M9-2_013.UPD`，放到 `bases/promax_v1.3/M9-2_013.UPD`（SHA-256 `b29b215a…17f3`）。XLAB 14 用 v1.2（mod-menu41，`bases/promax_v1.2/M9-2_012.UPD`，`f6e95ca9…1807`），XLAB 13 及以前用 v1.0（`7587a37`，mod-menu29，`bases/promax_v1.0/M9-1_216.UPD`，`56db9704…5895`）。
 4. 出包和测试：
 
 ```bash
+python3 scripts/m9_promax_l10n.py build output/m9_v1216_promax14_xlab_v2.3.0.upd l10n/promax23_l10n.json
 python3 scripts/m9_promax_l10n.py build output/m9_v1216_promax14_xlab_v22.upd l10n/promax22_l10n.json
 python3 scripts/m9_promax_l10n.py build output/m9_v1216_promax13_xlab_v19.upd l10n/promax19_l10n.json
 python3 -m unittest discover -s tests
 ```
 
-门禁通过才会写出文件。XLAB 2.2.0 的四个胶片版本把数据文件换成 `l10n/promax22_kodak_l10n.json`、`_fuji`、`_mono`、`_sepia`。XLAB 20 的四个胶片版本：`python3 scripts/m9_promax_l10n.py build output/m9_v1216_promax13_xlab_v20_kodak.upd l10n/promax20_kodak_l10n.json`（`kodak` 换成 `fuji`、`mono`、`sepia`；XLAB 20 本身用 `l10n/promax20_l10n.json`），结果应当和上表的 SHA-256 相同。胶片数据已经在 `film_looks/*.json` 里，出包不需要 spektrafilm；要重新推导才需要把它的数据放到 `third_party/spektrafilm`。XLAB 16 把数据文件换成 `l10n/promax16_l10n.json`，XLAB 15 换成 `l10n/promax13_l10n.json`，XLAB 14 换成 `l10n/promax12_l10n.json`。测试要四个基础包都在；另有 5 项用更早期试验的升级包，仓库里没有，会报找不到文件。XLAB 13 及以前的胶片风格还要把 [spektrafilm](https://github.com/andreavolpato/spektrafilm) 克隆到 `third_party/spektrafilm`。
+门禁通过才会写出文件。XLAB 2.3.0 的四个胶片版本把数据文件换成 `l10n/promax23_kodak_l10n.json`、`_fuji`、`_mono`、`_sepia`；XLAB 2.2.0 的换成 `l10n/promax22_kodak_l10n.json`、`_fuji`、`_mono`、`_sepia`。XLAB 20 的四个胶片版本：`python3 scripts/m9_promax_l10n.py build output/m9_v1216_promax13_xlab_v20_kodak.upd l10n/promax20_kodak_l10n.json`（`kodak` 换成 `fuji`、`mono`、`sepia`；XLAB 20 本身用 `l10n/promax20_l10n.json`），结果应当和上表的 SHA-256 相同。胶片数据已经在 `film_looks/*.json` 里，出包不需要 spektrafilm；要重新推导才需要把它的数据放到 `third_party/spektrafilm`。XLAB 16 把数据文件换成 `l10n/promax16_l10n.json`，XLAB 15 换成 `l10n/promax13_l10n.json`，XLAB 14 换成 `l10n/promax12_l10n.json`。测试要四个基础包都在；另有 5 项用更早期试验的升级包，仓库里没有，会报找不到文件。XLAB 13 及以前的胶片风格还要把 [spektrafilm](https://github.com/andreavolpato/spektrafilm) 克隆到 `third_party/spektrafilm`。
 
 写卡（卡要 FAT32、根目录没有别的升级文件）：
 

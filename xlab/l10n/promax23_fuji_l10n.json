@@ -1,0 +1,11 @@
+{
+ "_about": "XLAB 2.3.0, edition fuji23 (l10n/v23_editions.json, scripts/m9_v20_edition.py): the texts of promax23_l10n.json; only the Firmware row's text differs.",
+ "_from": "promax23_l10n.json",
+ "_edition": "fuji23",
+ "_about_version": "2.3",
+ "_bf547_text": {
+  "0xe9bc4": {
+   "new": "v2.3.0F"
+  }
+ }
+}

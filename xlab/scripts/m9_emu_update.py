@@ -50,7 +50,16 @@ def main() -> int:
     tag = a.upd.stem
     if not e.on():
         sys.exit("the camera did not come up")
+    if log.stat().st_size < start:          # switching on may start the log anew
+        start = 0
     time.sleep(6)
+    for _ in range(60):                     # the question comes later on a loaded machine; a key pressed before it is lost
+        im = e.frame()
+        if im is not None and im.convert("L").getextrema()[1] >= 8:
+            break
+        time.sleep(1)
+    else:
+        sys.exit("the update question did not come up")
     e.settle()
     e.shot(f"{tag}_1_question")
     e.press("right")

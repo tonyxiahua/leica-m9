@@ -186,6 +186,15 @@ PAGES14 = [(t, {"Image quality": [("DR optimizer", 0), ("High ISO NR", 0), ("Hig
                 "Shooting": [("Self timer", 0), ("Advance", 0), ("Lens detection", 0), ("Save user profile", 0), PANEL_KEY]}.get(t, r))
            for t, r in PAGES]
 DROP14 = [("Film simulation", 0), ("Image quality", 0)]
+# The order of XLAB 2.3.0 (2026-12-28, the user: "先做出来看看", then "采用，做成 2.3.0"), Pro Max v1.4 only, switched on by order23(): to the
+# right of the first page what the picture looks like, to the left of it (the pages go round) the card, Format first.
+ORDER23 = False
+TITLES23 = ["Film simulation", "Color", "Image quality", "Exposure", "Shooting", "Camera", "Service", "Card & display"]      # (its title turned round as well)
+ROWS23 = {"Image quality": [("DR optimizer", 0), ("Exposure fix", 0), ("High ISO NR", 0), ("High quality JPG", 0), ("DNG setup", 0)],
+          "Card & display": [("Format SD card", 0), ("Folder managem.", 0), ("USB connection", 0), ("Auto review", 0),
+                             ("Histogram", 0), ("Monitor brightness", 0)]}
+PAGES23 = [(t, ROWS23[t] if t in ROWS23 else dict(PAGES14)[t]) for t in TITLES23]
+assert sorted(k for _t, r in PAGES23 for k in r or []) == sorted(k for _t, r in PAGES14 for k in r or [])
 _V13 = {"PAGES": PAGES, "DROP": DROP, "PICT_N": PICT_N, "MAIN_SHA": MAIN_SHA, "PICT_SHA": PICT_SHA, "KEY_NEXT": OLD_KEY,
         "PAGE_W": FM_MODE, "OUTSIDE": {}, "REGIONS": REGIONS}
 
@@ -196,9 +205,21 @@ def panel_row(on: bool) -> None:
     g["PANEL_ROW"] = on or not V14
     if not V14:
         return
-    pages = PAGES14 if on else [(t, r and [k for k in r if k != PANEL_KEY]) for t, r in PAGES14]
+    pages = PAGES23 if ORDER23 else PAGES14
+    if not on:
+        pages = [(t, r and [k for k in r if k != PANEL_KEY]) for t, r in pages]
     g.update(PAGES=pages, DROP=DROP14 + ([] if on else [PANEL_KEY]))
     g["MASK_REF"] = MAIN + [k for t, rows in pages if rows and t not in OUTSIDE for k in rows].index(MASK_REF_KEY) * REC
+
+
+def order23(on: bool) -> None:
+    """Pro Max v1.4: the pages in the order of PAGES23 or of PAGES14 (as use() leaves it). Call panel_row() after it."""
+    g = globals()
+    assert V14 or not on, "the order PAGES23 is for Pro Max v1.4"
+    g["ORDER23"] = on
+    pages = PAGES23 if on else PAGES14
+    g["FILM_PAGE"] = 1 + next(i for i, (_t, rows) in enumerate(pages) if rows is None)
+    g["NEW_TITLES"] = [t for t, _r in pages if t not in ("Image quality", "Film simulation")]
 
 
 def use(base: str) -> None:
@@ -208,6 +229,7 @@ def use(base: str) -> None:
     g.update(_V13)
     g["V14"] = v14
     g["PANEL_ROW"] = True
+    order23(False)
     if v14:
         g.update(PAGES=PAGES14, DROP=DROP14, PICT_N=PICT_N14, MAIN_SHA=MAIN_SHA14, PICT_SHA=PICT_SHA14, KEY_NEXT=KEY14,
                  PAGE_W=STATE14, OUTSIDE={"Image quality": T2}, REGIONS=_V13["REGIONS"] + [(T2 + T2_SLOTS * REC, N1_CODE_END)])

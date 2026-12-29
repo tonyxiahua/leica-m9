@@ -1,0 +1,72 @@
+{
+ "_about": "The five packages of XLAB 2.3.0 (2026-12-28, the user on the trial of the new menu order: \"采用，做成 2.3.0\"), in the form of l10n/v22_editions.json: each is the one of 2.2.0 with the menu of m9_menu_tabs.PAGES23 (_bf547_menu_order23) and its own number. The looks, emblems, descriptions and colour data are 2.2.0's. The sets are alternatives to XLAB 22's own set, which stays registered with its four editions: 2.2.0 is published and its packages must go on passing the gate. From here on \"line\", the set names and the file names carry the release number (output/m9_v1216_promax14_xlab_v2.3.0[_kodak|_fuji|_mono|_sepia].upd).",
+ "mix23": {
+  "of": "",
+  "data": "lab.json",
+  "line": "XLAB 2.3.0",
+  "title": "混合款",
+  "version": "v2.3.0",
+  "about_version": "2.3",
+  "text": "promax23_l10n.json",
+  "second_lines": "v22_desc_looks.json",
+  "set": "XLAB 2.3.0 混合款：Pro 400H、5207、X-TRA 400、5219（与 2.2.0 相同），菜单换成新顺序，装在 Pro Max v1.4 上"
+ },
+ "kodak23": {
+  "of": "kodak",
+  "data": "lab.json",
+  "line": "XLAB 2.3.0",
+  "title": "柯达版",
+  "version": "v2.3.0K",
+  "about_version": "2.3",
+  "text": "promax23_kodak_l10n.json",
+  "relabel": [
+   "20K:",
+   "v2.3.0K:"
+  ],
+  "set": "XLAB 2.3.0 柯达版：Portra 160、Portra 400、Ektar 100、Gold 200（与 2.2.0 相同），菜单换成新顺序，装在 Pro Max v1.4 上",
+  "second_lines": "v22_desc_looks.json"
+ },
+ "fuji23": {
+  "of": "fuji",
+  "data": "lab.json",
+  "line": "XLAB 2.3.0",
+  "title": "富士版",
+  "version": "v2.3.0F",
+  "about_version": "2.3",
+  "text": "promax23_fuji_l10n.json",
+  "relabel": [
+   "20F:",
+   "v2.3.0F:"
+  ],
+  "set": "XLAB 2.3.0 富士版：C200、Pro 400H、X-TRA 400、Velvia 100（与 2.2.0 相同），菜单换成新顺序，装在 Pro Max v1.4 上",
+  "second_lines": "v22_desc_looks.json"
+ },
+ "mono23": {
+  "of": "mono",
+  "data": "bw.json",
+  "line": "XLAB 2.3.0",
+  "title": "黑白版",
+  "version": "v2.3.0M",
+  "about_version": "2.3",
+  "text": "promax23_mono_l10n.json",
+  "relabel": [
+   "20M:",
+   "v2.3.0M:"
+  ],
+  "set": "XLAB 2.3.0 黑白版：Tri-X 200、400、1600、3200（与 2.2.0 相同），菜单换成新顺序，装在 Pro Max v1.4 上"
+ },
+ "sepia23": {
+  "of": "sepia",
+  "data": "bw.json",
+  "line": "XLAB 2.3.0",
+  "title": "褐色版",
+  "version": "v2.3.0S",
+  "about_version": "2.3",
+  "text": "promax23_sepia_l10n.json",
+  "relabel": [
+   "20S:",
+   "v2.3.0S:"
+  ],
+  "set": "XLAB 2.3.0 褐色版：褐色调的 Tri-X 200、400、1600、3200（与 2.2.0 相同），菜单换成新顺序，装在 Pro Max v1.4 上"
+ }
+}

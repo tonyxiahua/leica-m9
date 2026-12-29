@@ -90,6 +90,11 @@ T_X_SITE, T_BARS_SITE = 0x60D04, 0x60D20
 ICON_X, ICON_Y, TITLE_X = 10, 7, 32
 TITLE_MAX_PX = mt.BAR_X - 10 - TITLE_X
 PAGE_ICONS = ["color", "quality", "film", "exposure", "shooting", "display", "camera", "service"]
+PAGE_ICONS23 = ["film", "color", "quality", "exposure", "shooting", "camera", "service", "display"]   # with mt.ORDER23
+
+
+def page_icons() -> list:
+    return PAGE_ICONS23 if mt.ORDER23 else PAGE_ICONS
 
 # ---- about page
 AB_BODY = 0xA5752                                         # where the page draw starts its own work
@@ -304,7 +309,7 @@ def layout(img: bytes, version: str, wb_order=None, qr=None) -> dict:
     add("RB", "digits", digits_desc(version, QR_X + qr_side(qr) + QR_GAP) if qr else digits(version))
     add("RB", "s_m9", AB_M9.encode() + b"\0", 1)
     add("RB", "s_ver", AB_VER.encode() + b"\0", 1)
-    add("OB", "icon_tab", bytes(4 * len(PAGE_ICONS)))            # filled in when the code is laid out
+    add("OB", "icon_tab", bytes(4 * len(page_icons())))            # filled in when the code is laid out
     if qr:
         add("RW", "qr", qr_desc(qr))
     for name, room in icon_room.items():
@@ -513,7 +518,7 @@ def assemble(img: bytes, version: str, wb_order=None, qr=None):
     pos = lay["pos"]
     pos.update({n: labels[n] for n in ("i_" + k for k, r in lay["icon_room"].items() if r in ("RA", "RE"))})
     lo, _hi, buf = lay["rooms"]["OB"]
-    for i, name in enumerate(PAGE_ICONS):
+    for i, name in enumerate(page_icons()):
         struct.pack_into("<I", buf, pos["icon_tab"] - lo + 4 * i, pos["i_" + name])
     for n in ("wb_tab", "pal", "digits", "icon_tab") + (("qr",) if qr else ()):
         assert pos[n] % 4 == 0, n

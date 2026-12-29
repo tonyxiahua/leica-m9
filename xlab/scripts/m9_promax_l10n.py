@@ -134,7 +134,7 @@ def load_inputs(path: Path = DATA):
     base = g.Base(next(b for b in pol["bases"] if b["id"] == bid), st.key)
     base.id = bid
     extra = {k: data[k] for k in ("_bf547_text", "_bf547_info_i18n", "_bf547_info_iso", "_bf547_info_grid", "_bf547_info_dots",
-                                   "_bf547_menu_order", "_bf547_menu_tabs", "_bf547_about", "_bf547_v17", "_bf547_v18", "_bf547_v20", "_bf547_v22_cells", "_qr_url", "_film_looks",
+                                   "_bf547_menu_order", "_bf547_menu_tabs", "_bf547_about", "_bf547_v17", "_bf547_v18", "_bf547_v20", "_bf547_v22_cells", "_bf547_menu_order23", "_qr_url", "_film_looks",
                                    "_edition", "_about_version")
              if k in data}
     # an edition of XLAB 20 (scripts/m9_v20_edition.py): named here, before the XLAB 20 scripts are loaded
@@ -191,6 +191,7 @@ def _make(st, base, data):
     qr_url = data.pop("_qr_url", "")                      # XLAB 19: the address of the QR code on the about page
     v20 = data.pop("_bf547_v20", False)                   # XLAB 20: film page with descriptions and emblems, black and white row
     v22_cells = bool(data.pop("_bf547_v22_cells", False)) # XLAB 22: the DELETE panel as a cursor on the INFO page (m9_v22_cells)
+    order23 = bool(data.pop("_bf547_menu_order23", False))    # the menu order of XLAB 2.3.0 (m9_menu_tabs.PAGES23)
     film_looks = data.pop("_film_looks", True)
     pm = PM_BASES.get(getattr(base, "id", ""))            # XLAB on Pro Max v1.2 / v1.3 / v1.4
     v12 = pm is not None
@@ -243,6 +244,9 @@ def _make(st, base, data):
             import m9_menu_tabs
             import m9_v17
             m9_v17.INFO_CELLS = v22_cells
+            if order23 and not (v22_cells and v20):
+                raise SystemExit("_bf547_menu_order23 needs _bf547_v22_cells and _bf547_v20")
+            m9_menu_tabs.order23(order23)
             m9_menu_tabs.panel_row(not v22_cells)
         if menu_tabs or about:
             if pm not in ("v1.3", "v1.4") or not info_i18n:

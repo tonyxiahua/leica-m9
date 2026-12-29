@@ -5,6 +5,8 @@
     python3 scripts/m9_register_v14.py xlab22 [EVIDENCE.txt]  # XLAB 22: its patch set, its FONT1 and its colour data,
                                                             # and the same three for each of its editions
                                                             # (l10n/v22_editions.json: Kodok, Fujifolm, black and white, sepia)
+    python3 scripts/m9_register_v14.py v230                 # XLAB 2.3.0: the five packages of l10n/v23_editions.json, each an
+                                                            # alternative to XLAB 22's set; what is registered stays as it is
 
 What is different from the bases before (notes/promax_v1.4/PLAN.md):
   * the fonts. Upstream v1.4 draws 90 Latin letters, digits and signs in another typeface (LG1052). The owner keeps the
@@ -50,6 +52,12 @@ EV_ED = ("2026-12-27 静态核对：与 XLAB 22 混合款同一套脚本和断�
          "m9_v20.check、m9_v22_cells.check_base；字库按 m9_v20_font.check_font，色彩数据按 m9_v20_looks.check_luts），各在自己的进程里做出。实机未验证。" + NO_CAMERA)
 EV22 = ("2026-12-27 静态核对（各阶段脚本的断言：m9_base12.check、m9_menu_tabs.check、m9_about.check、m9_v17.check、"
         "m9_v20.check、m9_v22_cells.check_base；字库按 m9_v22_font.check / check_same，色彩数据按 m9_v20_looks.check_luts）。实机未验证。" + NO_CAMERA)
+
+
+REL230 = "2.3.0"
+EV230 = ("2026-12-28 静态核对：与 2.2.0 同一套脚本和断言（m9_base12.check、m9_menu_tabs.check、m9_about.check、m9_v17.check、m9_v20.check、"
+         "m9_v22_cells.check_base；字库按 m9_v20_font.check_font，色彩数据按 m9_v20_looks.check_luts），各在自己的进程里做出。2.3.0 只有混合款刷过一台 M9（2026-12-28，用户报告“正常”，没有逐项），四个胶片版本没有上过相机。"
+         "2.2.0 只有混合款刷过一台 M9（2026-12-28，用户报告“正常”），没有逐项；上游第 113–141 步没有逐项的真机证据。")
 
 
 def slot13(pol: dict) -> list:
@@ -168,8 +176,8 @@ def cmd_built() -> int:
     return 0
 
 
-def edition_builds() -> dict:
-    """edition of XLAB 22 -> its record with patches, font1, luts (SHA-256)"""
+def edition_builds(editions: dict | None = None) -> dict:
+    """edition of XLAB 22 -> its record with patches, font1, luts (SHA-256); or the same for the editions given, the mix included"""
     import os
     import subprocess
     import tempfile
@@ -177,8 +185,8 @@ def edition_builds() -> dict:
     out = {}
     env = {k: v for k, v in os.environ.items() if k != "M9_EDITION"}
     with tempfile.TemporaryDirectory(prefix="m9v22ed_") as d:
-        for name, e in ed.editions22().items():
-            if e.get("plain"):                     # mix22 is XLAB 22 itself: the set the others are alternatives to
+        for name, e in (editions or ed.editions22()).items():
+            if editions is None and e.get("plain"):   # mix22 is XLAB 22 itself: the set the others are alternatives to
                 continue
             f = Path(d) / f"{name}.json"
             subprocess.run([sys.executable, str(Path(__file__).resolve()), "built", str(LAB / "l10n" / e["text"]), str(f)], check=True, env=env)
@@ -191,6 +199,9 @@ def cmd_xlab22() -> int:
     pol = json.load(open(g.POLICY_PATH, encoding="utf-8"))
     info = next((b for b in pol["bases"] if b["id"] == ID), None)
     assert info, "run `m9_register_v14.py base` first"
+    later = lambda rows: [x for x in rows if x.get("release")]           # 2.3.0 and after stay registered
+    keep = {k: later([x for x in rows if k == "sets" or x.get("base") == ID]) for k, rows in
+            (("sets", info["bf547_patch_sets"]), ("font", pol.get("font_variants", [])), ("luts", pol.get("luts_variants", [])))}
     base, patches, font1, luts, font2 = built()    # first: this names the process's own edition (mix22) before the edition script is loaded
     checked(base, font1, luts, font2)
     eds = edition_builds()                         # each in a process of its own, which does not inherit this one's edition
@@ -260,6 +271,9 @@ def cmd_xlab22() -> int:
                      "位置之外一个字节不变（check_luts）。")})
     assert len({x["sha256"] for x in pol["font_variants"] if x.get("base") == ID}) == 1 + len(eds), "two editions with the same font"
     assert len({x["sha256"] for x in pol["luts_variants"] if x.get("base") == ID}) == 1 + len(eds), "two editions with the same colour data"
+    info["bf547_patch_sets"] += keep["sets"]
+    pol["font_variants"] += keep["font"]
+    pol["luts_variants"] += keep["luts"]
     pol["bases"] = [b for b in pol["bases"] if b["id"] != ID] + [info]
     write(pol)
     print(V22, len(patches), "patches,", sum(len(p["new"]) // 2 for p in patches), "bytes; FONT1", fsha[:12], "LUTS", lsha[:12])
@@ -268,6 +282,43 @@ def cmd_xlab22() -> int:
     return 0
 
 
+def cmd_v230() -> int:
+    """the five packages of XLAB 2.3.0: a whole set each in the stead of XLAB 22's, with the font and the colour data each needs"""
+    import m9_v20_edition as ed
+    pol = json.load(open(g.POLICY_PATH, encoding="utf-8"))
+    info = next((b for b in pol["bases"] if b["id"] == ID), None)
+    assert info and info["bf547_patch_sets"] and info["bf547_patch_sets"][0]["name"] == V22, "run `m9_register_v14.py xlab22` first"
+    eds = edition_builds(ed.editions23())
+    earlier = lambda rows: [x for x in rows if x.get("release") != REL230]
+    old = {x["name"]: x["patches"] for x in earlier(info["bf547_patch_sets"])}
+    info["bf547_patch_sets"] = earlier(info["bf547_patch_sets"])
+    for k in ("font_variants", "luts_variants"):
+        pol[k] = earlier(pol[k])
+    pinned = {k: {x["sha256"] for x in pol[k] if x.get("base") == ID} for k in ("font_variants", "luts_variants")}
+    for name, e in eds.items():
+        assert e["patches"] not in old.values(), name
+        info["bf547_patch_sets"].append({
+            "name": e["set"], "alternative_to": V22, "edition": name, "release": REL230, "requires": [], "evidence": EV230,
+            "note": (f"scripts/m9_promax_l10n.py 按 l10n/{e['text']}（版本线 {name}，l10n/v23_editions.json）在 Pro Max v1.4 上做出，整套登记。"
+                     "用户 2026-12-28 看过模拟器里的试验包后定：“采用，做成 2.3.0”。与 2.2.0 的同一款是同一套脚本、同样的功能和色彩，不同的只有菜单："
+                     "页序改成胶片模拟、色彩、画质、曝光、拍摄、相机、系统维护、存储显示（m9_menu_tabs.PAGES23；最后一页原叫“显示存储”，格式化 SD 卡、文件夹、USB 提到前三行），"
+                     "“曝光矫正”挪到“动态范围优化”下面，页图标跟着页走，胶片页“黑白”一行改叫“单色”；另有“固件”一行的文字、关于页数字 2.3"
+                     + (f"和胶片风格说明里的版本标记（{e['relabel'][1]}）" if e.get("relabel") else "") + "。门禁在这一族里只认每一处都对得上的那一套。"),
+            "patches": e["patches"],
+        })
+        for k, path, leaf, what in (("font_variants", "GUI/FONT1", "font1", "FONT1"), ("luts_variants", "LUTS/PROCESS/LUTS", "luts", "色彩数据")):
+            same = e[leaf] in pinned[k]                # 2.2.0's file of the same edition, registered with this set as well
+            assert same or k == "font_variants", f"{name}: the colour data is not 2.2.0's"
+            pol[k].append({"path": path, "base": ID, "sha256": e[leaf], "with_set": e["set"], "release": REL230,
+                           "name": f"{e['line']} {e['title']}的{what}", "evidence": EV230,
+                           "note": "与 2.2.0 的同一款是同一个文件，逐字节相同。" if same else "只有胶片风格说明里的版本标记和 2.2.0 的同一款不同（规则相同：m9_v20_font.check_font）。"})
+        print(" ", name, len(e["patches"]), "patches,", sum(len(p["new"]) // 2 for p in e["patches"]), "bytes; FONT1", e["font1"][:12],
+              "(as 2.2.0)" if e["font1"] in pinned["font_variants"] else "", "LUTS", e["luts"][:12], "(as 2.2.0)")
+    pol["updated"] = "2026-12-28"
+    Path(g.POLICY_PATH).write_text(json.dumps(pol, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return 0
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    sys.exit(cmd_base() if cmd == "base" else cmd_xlab22() if cmd == "xlab22" else cmd_built() if cmd == "built" else (print(__doc__) or 2))
+    sys.exit(cmd_base() if cmd == "base" else cmd_xlab22() if cmd == "xlab22" else cmd_v230() if cmd == "v230" else cmd_built() if cmd == "built" else (print(__doc__) or 2))

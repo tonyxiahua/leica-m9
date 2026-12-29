@@ -1,6 +1,6 @@
 # Leica M9 · XLAB Version
 
-**XLAB FILM** 的 Leica M9 固件（xlabfilm.com）。建在 [LiJianle/leica-m9](https://github.com/LiJianle/leica-m9)（Leica M9 Pro Max）之上：画质功能全部沿用上游；XLAB 重做的是**操作界面**，以及每一版上机之前的**验证**。最新一版是 **2.2.0**：一份混合款，加四个**胶片版本**。
+**XLAB FILM** 的 Leica M9 固件（xlabfilm.com）。建在 [LiJianle/leica-m9](https://github.com/LiJianle/leica-m9)（Leica M9 Pro Max）之上：画质功能全部沿用上游；XLAB 重做的是**操作界面**，以及每一版上机之前的**验证**。最新一版是 **2.3.0**：一份混合款，加四个**胶片版本**。
 
 > [!WARNING]
 > 非官方固件，和徕卡公司没有关系，刷机风险自负。它和 Pro Max 一样改了主控程序，改坏到开不了机时，SD 卡刷回原厂的入口也可能失效。
@@ -37,47 +37,55 @@
 | **界面语言** | Pro Max 的新功能只有中文 | **九种语言全译**，新增的每一条都按该语言的字宽量过；修了原厂中文的错字 |
 | **上机之前** | — | **刷前门禁**只放行逐字节登记过的改动；每一版先在模拟器里用相机自己的升级程序装上、逐页检查、刷回原厂 |
 
-## XLAB 2.2.0
+## XLAB 2.3.0
 
-基础换成上游 Pro Max v1.4。相机里放得下五款胶片风格，所以分成五份固件，界面和功能相同，胶片风格不同；CineStill 800T（带红晕）五份里都有。
+和 2.2.0 比只改了菜单：八页换了先后，常用的靠前。基础是上游 Pro Max v1.4。相机里放得下五款胶片风格，所以分成五份固件，界面和功能相同，胶片风格不同；CineStill 800T（带红晕）五份里都有。
 
 | 版本 | 另外四款胶片风格 | 菜单“固件”一行 | 下载 |
 |---|---|---|---|
-| **混合款** | 5207、5219、Pro 400H、X-TRA 400 | `v2.2.0` | [xlab-v2.2.0](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-v2.2.0) |
-| **Kodok 版** | Portra 160、Portra 400、Ektar 100、Gold 200 | `v2.2.0K` | [xlab-v2.2.0-kodok](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-v2.2.0-kodok) |
-| **Fujifolm 版** | C200、Pro 400H、X-TRA 400、Velvia 100 | `v2.2.0F` | [xlab-v2.2.0-fujifolm](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-v2.2.0-fujifolm) |
-| **黑白版** | Tri-X 200、400、1600、3200（减感一档、正常、增感两档、增感三档） | `v2.2.0M` | [xlab-v2.2.0-mono](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-v2.2.0-mono) |
-| **褐色版** | 同样四款 Tri-X，加褐色调 | `v2.2.0S` | [xlab-v2.2.0-sepia](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-v2.2.0-sepia) |
+| **混合款** | 5207、5219、Pro 400H、X-TRA 400 | `v2.3.0` | [xlab-v2.3.0](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-v2.3.0) |
+| **Kodok 版** | Portra 160、Portra 400、Ektar 100、Gold 200 | `v2.3.0K` | [xlab-v2.3.0-kodok](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-v2.3.0-kodok) |
+| **Fujifolm 版** | C200、Pro 400H、X-TRA 400、Velvia 100 | `v2.3.0F` | [xlab-v2.3.0-fujifolm](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-v2.3.0-fujifolm) |
+| **黑白版** | Tri-X 200、400、1600、3200（减感一档、正常、增感两档、增感三档） | `v2.3.0M` | [xlab-v2.3.0-mono](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-v2.3.0-mono) |
+| **褐色版** | 同样四款 Tri-X，加褐色调 | `v2.3.0S` | [xlab-v2.3.0-sepia](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-v2.3.0-sepia) |
+
+<p align="center"><img src="xlab/emu_lab/shots/v2.3.0_menu_zh_s.png" alt="XLAB 2.3.0 的八个分类页，按新顺序" width="100%"></p>
+
+- **菜单新顺序**（2.3.0）：开机后按 MENU 先到胶片模拟；再按一下 ◀ 就是存储显示，第一行是格式化 SD 卡，弹窗停在「否」。
+- **两个名字**（2.3.0）：「显示存储」改叫「存储显示」，胶片模拟页的「黑白」一行改叫「单色」。
+
+下面几项从 2.2.0 起就有：
 
 <p align="center"><img src="xlab/emu_lab/shots/v22_info_quick_en.png" alt="INFO 页平时的样子，和光标停在曝光补偿上的样子" width="100%"></p>
 
 - **INFO 页上直接改设置**：按 ▲ 或 ▼ 出光标，在胶片风格、ISO、镜头、白平衡、曝光补偿之间移动，◀▶ 或拨轮改值。约 2 秒不按键回到平时的样子。
 - **INFO 页上按 MENU、SET、PLAY 直接生效**，不用先关页。
 - **从上游 v1.4 来的**：曝光矫正、检测坏点自动拍三张、镜头型号写进 EXIF、AWB 矫正和动态范围重调、每档锐度都有效的降噪、800T 暗场景红晕、更快的 JPG 编码。
-- **胶片模拟页**：胶片风格、黑白、颗粒效果、日期水印四行，每一项有标志和两行说明，九种语言。混合款、Kodok 版、Fujifolm 版的色彩重新调过。
+- **胶片模拟页**：胶片风格、单色、颗粒效果、日期水印四行，每一项有标志和两行说明，九种语言。混合款、Kodok 版、Fujifolm 版的色彩重新调过。
 - 胶片风格只作用在 JPG 上，DNG 不变。黑白版和褐色版选的是胶片的影调，相机的 ISO 仍要自己设。
 
-<p align="center"><img src="xlab/emu_lab/shots/v22_editions_en.png" alt="五份固件的胶片模拟页、关于页和固件一行" width="100%"></p>
+<p align="center"><img src="xlab/emu_lab/shots/v22_editions_en.png" alt="五份固件的胶片模拟页、关于页和固件一行（录自 2.2.0）" width="100%"></p>
 
 **实机情况**：混合款 2026-12-28 刷进一台 M9，机主报告“刷过了，正常”，没有逐项报告。四个胶片版本过了刷前门禁和模拟器，**没有刷进过相机**。上游第 113–141 步没有逐项的真机记录。胶片数据的来源和许可见 [xlab/film_looks/LICENSE.md](xlab/film_looks/LICENSE.md)。
 
-**编号**：从这一版起用“主版本.次版本.修订号”，2.2.0 就是开发时的 XLAB 22；XLAB 21 没有发布。以前的标签和 Release 不改名，对照：20 → 2.0.0，19 → 1.9.0，17 → 1.7.0，16 → 1.6.0，14 → 1.4.0，13 → 1.3.0，12 → 1.2.0。
+**编号**：从 2.2.0 起用“主版本.次版本.修订号”，2.2.0 就是开发时的 XLAB 22；XLAB 21 没有发布。以前的标签和 Release 不改名，对照：20 → 2.0.0，19 → 1.9.0，17 → 1.7.0，16 → 1.6.0，14 → 1.4.0，13 → 1.3.0，12 → 1.2.0。
 
 ## 八页的内容
 
+2.3.0 的顺序。左右键换页，绕圈走。
 
 | 页 | 行 |
 |---|---|
-| 色彩设置 | 饱和度、反差、锐度、AWB 增强、白平衡偏移、色彩空间 |
-| 画质设置 | 动态范围优化、高 ISO 降噪、高质量 JPG、曝光矫正（2.2.0 起）、DNG 压缩 |
-| 胶片模拟 | 胶片风格、颗粒效果、日期水印（XLAB 20 起多一行“黑白”） |
+| 胶片模拟 | 胶片风格、单色、颗粒效果、日期水印 |
+| 色彩设置 | 饱和度、反差、锐度、AWB 矫正、白平衡偏移、色彩空间 |
+| 画质设置 | 动态范围优化、曝光矫正、高 ISO 降噪、高质量 JPG、DNG 压缩 |
 | 曝光设置 | 自动 ISO、曝光补偿方式、包围曝光设置、闪光同步、慢速闪光同步 |
 | 拍摄设置 | 自拍定时、快门过片、镜头检测、保存当前预设 |
-| 显示存储 | 自动回放、直方图、屏幕亮度、格式化 SD 卡、文件夹管理、USB 连接 |
 | 相机设置 | 自动关机、提示音、日期、时间、语言 |
 | 系统维护 | 传感器清洁、坏点屏蔽、恢复出厂、固件（打开关于页） |
+| 存储显示 | 格式化 SD 卡、文件夹管理、USB 连接、自动回放、直方图、屏幕亮度 |
 
-<p align="center"><img src="xlab/emu_lab/shots/v19_pages.png" alt="XLAB 19 的八个分类页" width="100%"></p>
+2.2.0 及以前从色彩设置开始，第六页是“显示存储”。
 
 白平衡列表（SET 菜单第一行，XLAB 19）：日光、白炽灯、色温设定、自动、荧光灯 1、荧光灯 2、闪光灯、阴天、阴影、手动，共十项，都是原厂的项，只调换了先后。色温（2000–13100 K）在“色温设定”里调。XLAB 17 列表里的“3100 K”在 XLAB 19 取消了。
 
@@ -89,6 +97,7 @@
 
 | 版本 | 基础 | 相对上一版 | 状态 |
 |---|---|---|---|
+| **XLAB 2.3.0**：混合款 / Kodok 版 / Fujifolm 版 / 黑白版 / 褐色版 | Pro Max v1.4 | 只改菜单：八页换了先后，格式化 SD 卡更近，两个名字改过 | 混合款已刷进一台 M9，机主报告正常（2026-12-28）；四个胶片版本没有实机报告 · Release [混合款](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-v2.3.0) · [Kodok](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-v2.3.0-kodok) · [Fujifolm](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-v2.3.0-fujifolm) · [黑白](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-v2.3.0-mono) · [褐色](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-v2.3.0-sepia) |
 | **XLAB 2.2.0**：混合款 / Kodok 版 / Fujifolm 版 / 黑白版 / 褐色版 | Pro Max v1.4 | INFO 页上直接改五项设置；上游 v1.4 的画质功能；胶片色彩重调；新编号 | 混合款已刷进一台 M9，机主报告正常（2026-12-28）；四个胶片版本没有实机报告 · Release [混合款](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-v2.2.0) · [Kodok](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-v2.2.0-kodok) · [Fujifolm](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-v2.2.0-fujifolm) · [黑白](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-v2.2.0-mono) · [褐色](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-v2.2.0-sepia) |
 | **XLAB 20 混合款** | Pro Max v1.3 | 5207、5219、800T、Pro 400H、X-TRA 400 五款 | 这个包没有刷机报告 · [Release](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-20) |
 | **XLAB 20 Kodok 版 / Fujifolm 版 / 黑白版 / 褐色版** | Pro Max v1.3 | 胶片模拟页加说明和标志，黑白单列一行；每个版本四款胶片风格加 800T | 门禁和模拟器通过，没有实机报告（2026-12-25）· Release [20k](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-20k) · [20f](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-20f) · [20m](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-20m) · [20s](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-20s) |
@@ -103,22 +112,22 @@
 
 ## 下载与安装
 
-最新一版是 **XLAB 2.2.0**，五个 Release，附件都叫 `M9-1_216.UPD`，按 SHA-256 区分：
+最新一版是 **XLAB 2.3.0**，五个 Release，附件都叫 `M9-1_216.UPD`，按 SHA-256 区分：
 
 | 版本 | 直接下载 | SHA-256 |
 |---|---|---|
-| 混合款（已刷进一台 M9） | [M9-1_216.UPD](https://github.com/tonyxiahua/leica-m9/releases/download/xlab-v2.2.0/M9-1_216.UPD) | `f9d2328d…6a4e` |
-| Kodok 版 | [M9-1_216.UPD](https://github.com/tonyxiahua/leica-m9/releases/download/xlab-v2.2.0-kodok/M9-1_216.UPD) | `1d93a008…fe63` |
-| Fujifolm 版 | [M9-1_216.UPD](https://github.com/tonyxiahua/leica-m9/releases/download/xlab-v2.2.0-fujifolm/M9-1_216.UPD) | `80d873fb…486e` |
-| 黑白版 | [M9-1_216.UPD](https://github.com/tonyxiahua/leica-m9/releases/download/xlab-v2.2.0-mono/M9-1_216.UPD) | `8ee1ec92…3cfe` |
-| 褐色版 | [M9-1_216.UPD](https://github.com/tonyxiahua/leica-m9/releases/download/xlab-v2.2.0-sepia/M9-1_216.UPD) | `be90c441…0a99` |
+| 混合款（已刷进一台 M9） | [M9-1_216.UPD](https://github.com/tonyxiahua/leica-m9/releases/download/xlab-v2.3.0/M9-1_216.UPD) | `abb51441…3e24` |
+| Kodok 版 | [M9-1_216.UPD](https://github.com/tonyxiahua/leica-m9/releases/download/xlab-v2.3.0-kodok/M9-1_216.UPD) | `5478d34c…6d00` |
+| Fujifolm 版 | [M9-1_216.UPD](https://github.com/tonyxiahua/leica-m9/releases/download/xlab-v2.3.0-fujifolm/M9-1_216.UPD) | `9a4e9bc7…eedd` |
+| 黑白版 | [M9-1_216.UPD](https://github.com/tonyxiahua/leica-m9/releases/download/xlab-v2.3.0-mono/M9-1_216.UPD) | `e76d54d3…465f` |
+| 褐色版 | [M9-1_216.UPD](https://github.com/tonyxiahua/leica-m9/releases/download/xlab-v2.3.0-sepia/M9-1_216.UPD) | `ad86acf1…054e` |
 
-完整的 SHA-256 在各自的发布说明里。旧版都还在 [Releases](https://github.com/tonyxiahua/leica-m9/releases)：XLAB 20（五份）、[XLAB 19](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-19)（基于 Pro Max v1.3，已刷进一台 M9）、XLAB 17、XLAB 14。XLAB 15 / 16 / 18 没有发 Release，可以用自己下载的官方 1.216 [在本机生成](xlab/README.md#自己生成)。安装步骤和功能说明也在[支持页](https://xlabfilm.com/support/leica-m9)。
+完整的 SHA-256 在各自的发布说明里。旧版都还在 [Releases](https://github.com/tonyxiahua/leica-m9/releases)：[XLAB 2.2.0](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-v2.2.0)（五份，菜单是原来的顺序，混合款已刷进一台 M9）、XLAB 20（五份）、[XLAB 19](https://github.com/tonyxiahua/leica-m9/releases/tag/xlab-19)（基于 Pro Max v1.3，已刷进一台 M9）、XLAB 17、XLAB 14。XLAB 15 / 16 / 18 没有发 Release，可以用自己下载的官方 1.216 [在本机生成](xlab/README.md#自己生成)。安装步骤和功能说明也在[支持页](https://xlabfilm.com/support/leica-m9)。
 
 1. MENU →「固件」先确认是 1.216（或 Pro Max / 更早的 XLAB），不是就先刷一次徕卡官方 1.216。
 2. `M9-1_216.UPD` 放到 SD 卡（FAT32）根目录，**文件名不要改**，卡上只放这一个 `.UPD`。
 3. 电池充满，插卡开机，提示更新时选「是」，等约 3 分钟。**更新时不要关机、不要拔电池、不要取卡。**
-4. 关机再开，删掉卡上的文件；MENU →「固件」显示 `v2.2.0`（胶片版本显示 `v2.2.0K` / `F` / `M` / `S`）。刷回原厂：同样的步骤，换成官方 1.216。
+4. 关机再开，删掉卡上的文件；MENU →「固件」显示 `v2.3.0`（胶片版本显示 `v2.3.0K` / `F` / `M` / `S`）。刷回原厂：同样的步骤，换成官方 1.216。
 
 只在 Leica M9 上用过。M9-P、M-E、M9 Monochrom 没有测试；M Monochrom、M（Typ 240）等后来的机型**不能刷**。
 

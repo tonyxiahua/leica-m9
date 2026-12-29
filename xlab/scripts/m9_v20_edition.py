@@ -29,7 +29,8 @@ for its four looks, the second description line from that file: XLAB 22's colour
 the lines of XLAB 20 describe the earlier ones. "mix22" is XLAB 22's own mix: XLAB 21's mix with those lines.
 They are not in l10n/v20_editions.json because everything that goes
 through that file (scripts/m9_register_v13.py, the tests of XLAB 20 and 21, the website's scripts) means Pro Max v1.3;
-editions() is that file alone, editions22() the other, and an edition named for a build is looked up in both.
+editions() is that file alone, editions22() the other, and an edition named for a build is looked up in all of them.
+The five packages of XLAB 2.3.0 (the same looks, another menu order) are in l10n/v23_editions.json: editions23().
 
 The edition is named by the environment variable M9_EDITION, read once when the scripts are loaded;
 m9_promax_l10n.py sets it from the key "_edition" of the build's text file. The gate needs no edition: it accepts a
@@ -50,6 +51,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 FILE = ROOT / "l10n" / "v20_editions.json"
 FILE22 = ROOT / "l10n" / "v22_editions.json"             # the editions of XLAB 22 (on Pro Max v1.4; scripts/m9_register_v14.py)
+FILE23 = ROOT / "l10n" / "v23_editions.json"             # XLAB 2.3.0: the same five with the menu in another order
 CATALOG = ROOT / "l10n" / "v21_catalog.json"             # the looks a pick is made of
 PICK = "pick:"
 NAME = os.environ.get("M9_EDITION", "")
@@ -101,6 +103,13 @@ def editions22() -> dict:
     return out
 
 
+def editions23() -> dict:
+    """the five packages of XLAB 2.3.0 (l10n/v23_editions.json), in the same form"""
+    out = _complete(_raw(FILE23), _raw(FILE))
+    assert not set(out) & (set(_raw(FILE)) | set(_raw(FILE22))), "an edition of 2.3.0 has the name of an earlier one"
+    return out
+
+
 def catalog() -> dict:
     return json.load(open(CATALOG, encoding="utf-8"))
 
@@ -142,8 +151,8 @@ def get(name: str | None = None) -> dict | None:
     if name.startswith(PICK):
         ed = dict(pick(name), id=name)
     else:
-        eds = dict(editions(), **editions22())
-        assert name in eds, f"no edition {name!r} in {FILE.name} or {FILE22.name} (there are: {', '.join(eds)})"
+        eds = dict(editions(), **editions22(), **editions23())
+        assert name in eds, f"no edition {name!r} in {FILE.name}, {FILE22.name} or {FILE23.name} (there are: {', '.join(eds)})"
         ed = dict(eds[name], id=name)
     assert len(ed["looks"]) == 4 and all(set(l) >= {"file", "look", "label", "emblem"} for l in ed["looks"])
     assert sorted(ed["menu"]) == [0, 1, 2, 3, 4] and len(ed["version"]) <= 7
@@ -246,6 +255,6 @@ if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "dump":
         dump(Path(sys.argv[2]))
     else:
-        for k, e in dict(editions(), **editions22()).items():
+        for k, e in dict(editions(), **editions22(), **editions23()).items():
             print(f"{k:<8} {e['version']:<8} {e['line']} {e['title']}: " + ", ".join(l["label"] for l in e["looks"])
                   + f"   ({', '.join(sorted({l['file'] for l in e['looks']}))})")
